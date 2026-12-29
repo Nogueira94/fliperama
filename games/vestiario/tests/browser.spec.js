@@ -47,6 +47,21 @@ test('fora do Telegram, a página só mostra o link do jogo', async ({ page }) =
   expect(calls).toEqual([])
 })
 
+test('o jogo começa com o volume em 10%, mesmo para quem tinha os padrões antigos', async ({ page }) => {
+  await page.evaluate(() => localStorage.setItem('vestiario.prefs', JSON.stringify({ music: .35, effects: .9, duration: '120' })))
+  await page.reload()
+  await state(page, 'menu')
+  await expect(page.locator('#menu .tip')).toHaveText('Obs.: Se estiver no desktop, maximize o jogo e jogue com o teclado.')
+  await expect(page.locator('#vol-music')).toHaveValue('0.1')
+  await expect(page.locator('#vol-effects')).toHaveValue('0.1')
+  await page.locator('#menu [data-go=setup]').click()
+  await expect(page.locator('#durations label')).toHaveText(['30 s', '45 s', '60 s'])
+  await expect(page.locator('[name=duration][value="60"]')).toBeChecked()
+  await page.locator('[name=duration][value="30"]').check()
+  await page.locator('#setup-form [type=submit]').click()
+  await expect(page.locator('#clock')).toHaveText('30')
+})
+
 test('personagem e som ficam salvos', async ({ page }) => {
   await page.locator('#menu [data-go=setup]').click()
   await page.locator('[name=character][value=sanches]').check()
@@ -127,7 +142,7 @@ test('todas as telas cabem na área visível, em pé e deitado', async ({ page }
     await tick(page, 100)
     for (const screen of ['menu', 'setup', 'help', 'ranking']) {
       if (screen !== 'menu') await page.locator(`#menu [data-go=${screen}]`).click()
-      await expect.poll(() => page.evaluate(id => [...document.querySelectorAll(`#${id} .sheet, #${id} h1, #${id} nav .btn`)]
+      await expect.poll(() => page.evaluate(id => [...document.querySelectorAll(`#${id} .sheet, #${id} h1, #${id} nav .btn, #${id} .tip`)]
         .filter(node => node.offsetWidth && !node.closest('[hidden]')).filter(node => {
           const { left, top, right, bottom } = node.getBoundingClientRect()
           return left < -1 || top < -1 || right > innerWidth + 1 || bottom > innerHeight + 1

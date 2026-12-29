@@ -21,7 +21,7 @@ O servidor guarda cada partida concluída. Cada jogador tem uma linha, com o rec
 
 O jogador é identificado pelo ID da conta do Telegram e aparece com o nome dela. Se a conexão falhar no fim da partida, **Tentar salvar de novo** reenvia sem duplicar.
 
-As preferências ficam em `localStorage`, na chave `vestiario.prefs`.
+As preferências ficam em `localStorage`, na chave `vestiario.prefs.2`.
 
 ## Desenvolver
 

@@ -10,7 +10,7 @@ const clip = src => {
 }
 const whistle = { start: clip('assets/apito-inicio.mp3'), end: clip('assets/apito-fim.mp3') }
 const goals = Array.from({ length: config.goalSounds }, (_, i) => clip('assets/gol-' + (i + 1) + '.mp3'))
-let prefs = { muted: false, music: 0.35, effects: 0.9 }
+let prefs = { muted: false, music: 0.1, effects: 0.1 }
 let ctx = null,
   last = -1,
   voice = null,
