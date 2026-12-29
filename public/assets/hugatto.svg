@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 170 36" shape-rendering="crispEdges">
+  <title>Hugatto</title>
+  <defs>
+    <linearGradient id="gold" x2="0" y2="1">
+      <stop stop-color="#fffab0"/>
+      <stop offset=".13" stop-color="#ffeb62"/>
+      <stop offset=".50" stop-color="#ffdc39"/>
+      <stop offset=".50" stop-color="#ffc42a"/>
+      <stop offset=".80" stop-color="#ffb222"/>
+      <stop offset="1" stop-color="#ff8d1c"/>
+    </linearGradient>
+    <g id="wing">
+      <path fill="#292143" d="M1 6h11v1h6v1h4v2h5v2h4v18H19v-1h-4v-2h-3v-3h-2v-3H8v-2H6v-4H4v-2H2v-3H1z"/>
+      <path fill="#99c7f7" d="M3 8h9v1h6v1h4v2h5v2h2v13H19v-1h-4v-2h-2v-3h-2v-2H9v-1H8v-4H6v-2H4v-2H3z"/>
+      <path fill="#fffdf3" d="M3 8h9v1h6v1h4v2h5v4h-7v-1h-6v-1H9v-1H6v-1H4v-2H3zm5 7h5v1h6v1h6v4h-5v-1h-5v-1h-4v-1H9v-1H8zm6 6h5v1h6v3h-6v-1h-3v-1h-2z"/>
+      <path fill="#475185" d="M8 14h5v1H8zm5 6h5v1h-5z"/>
+    </g>
+    <!-- Letter outlines share a single baseline arch and extrusion. -->
+    <path id="H" d="M0 0h5v7h5V0h5v19h-5v-7H5v7H0Z"/>
+    <path id="U" d="M0 0h5v14h5V0h5v17h-2v2H2v-2H0Z"/>
+    <path id="G" d="M2 0h11v2h2v4h-5V5H5v9h5v-2H8V8h7v9h-2v2H2v-2H0V2h2Z"/>
+    <path id="A" fill-rule="evenodd" d="M3 0h9v2h2v3h1v14h-5v-5H5v5H0V5h1V2h2ZM5 5v5h5V5Z"/>
+    <path id="T" d="M0 0h15v5h-5v14H5V5H0Z"/>
+    <path id="O" fill-rule="evenodd" d="M2 0h11v2h2v15h-2v2H2v-2H0V2h2ZM5 5v9h5V5Z"/>
+    <g id="word">
+      <use href="#H" x="24" y="7"/>
+      <use href="#U" x="42" y="5"/>
+      <use href="#G" x="60" y="4"/>
+      <use href="#A" x="78" y="3"/>
+      <use href="#T" x="96" y="4"/>
+      <use href="#T" x="113" y="5"/>
+      <use href="#O" x="131" y="7"/>
+    </g>
+  </defs>
+  <use href="#wing"/>
+  <use href="#wing" transform="translate(170 0) scale(-1 1)"/>
+  <use href="#word" fill="#251e3e" stroke="#251e3e" stroke-width="4" y="5"/>
+  <use href="#word" fill="#251e3e" stroke="#251e3e" stroke-width="4" y="2"/>
+  <use href="#word" fill="#251e3e" stroke="#251e3e" stroke-width="4"/>
+  <use href="#word" fill="#bc3d32" y="4"/>
+  <use href="#word" fill="#f35a1d" y="2.5"/>
+  <use href="#word" fill="url(#gold)"/>
+  <path fill="#fffef1" d="M24 7h5v1h-4v3h-1zm10 0h5v1h-4v2h-1zM24 13h1v2h-1zm5 1h5v1h-5zm13-9h5v1h-4v4h-1zm10 0h5v1h-4v3h-1zM62 4h11v1H62zm-2 2h2v1h-1v3h-1zm8 6h6v1h-6zM81 3h9v1h-9zm-2 2h2v1h-1v2h-1zm-1 4h1v2h-1zM96 4h15v1H97v2h-1zm17 1h15v1h-14v2h-1zm20 2h11v1h-11zm-2 2h2v1h-1v3h-1zm0 6h1v2h-1z"/>
+  <path fill="#ffe152" d="M29 19h5v1h-5zm18 0h5v1h-5zm18-1h5v1h-5zm18-1h5v1h-5zm53 4h5v1h-5z"/>
+</svg>
