@@ -10,15 +10,16 @@ import { invite, openTelegram, reopen, viaTelegram } from './telegram.js'
 
 const $ = id => document.getElementById(id),
   stage = $('stage')
-const PREFS = 'vestiario.prefs'
+/* a versão muda junto com os padrões, para o volume e os tempos novos valerem para todos */
+const PREFS = 'vestiario.prefs.2'
 const prefs = {
   character: 'gilson',
   scene: 'gaivotas',
   difficulty: 'medio',
   duration: '60',
   muted: false,
-  music: 0.35,
-  effects: 0.9,
+  music: 0.1,
+  effects: 0.1,
   ...readPrefs(),
 }
 const view = new Renderer($('field')),
@@ -181,9 +182,9 @@ function buildSetup() {
     'durations',
     'duration',
     [
+      ['30', '30 s'],
+      ['45', '45 s'],
       ['60', '60 s'],
-      ['90', '90 s'],
-      ['120', '120 s'],
     ],
     prefs.duration,
   )
