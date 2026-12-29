@@ -5,7 +5,7 @@ ENV NODE_ENV=production HOST=0.0.0.0 PORT=8080 HUGATTO_DATA_DIR=/data
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund && \
     mkdir /data && chown node:node /data
-COPY tools/server.js tools/leaderboard.js ./tools/
+COPY tools/server.js tools/http.js tools/leaderboard.js tools/telegram*.js ./tools/
 COPY public/ ./public/
 
 USER node

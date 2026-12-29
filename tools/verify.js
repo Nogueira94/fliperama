@@ -34,7 +34,13 @@ for await (const path of files(root)) {
   assert.ok(local.equals(Buffer.from(await response.arrayBuffer())), 'Arquivo divergente: ' + filename)
   total++
 }
-for (const name of ['Dockerfile', 'compose.yaml', 'README.md', 'tools/server.js', 'data/scores.sqlite', 'scores.sqlite', 'package.json']) {
+const launch = await fetch(new URL('telegram', site), options())
+assert.equal(launch.status, 200, 'Entrada do Telegram')
+assert.match(launch.headers.get('cache-control') || '', /no-store/)
+assert.match(launch.headers.get('content-security-policy') || '', /frame-ancestors 'none'/)
+assert.ok((await readFile(join(root, 'index.html'))).equals(Buffer.from(await launch.arrayBuffer())))
+for (const name of ['Dockerfile', 'compose.yaml', 'README.md', 'tools/server.js', 'tools/telegram.js', '.env',
+  'data/scores.sqlite', 'scores.sqlite', 'data/telegram.sqlite', 'telegram.sqlite', 'package.json']) {
   const response = await fetch(new URL(name, site), { ...options(), method: 'HEAD' })
   assert.equal(response.status, 404, name)
 }

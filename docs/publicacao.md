@@ -13,7 +13,7 @@ Acesse [hugatto.dibre.fun](https://hugatto.dibre.fun/). O projeto em `/opt/stack
 | Configuração do proxy | `/opt/stacks/beammp-manager/caddy/Caddyfile`, montado em `/etc/caddy/Caddyfile` |
 | Rubinho | `rubinho:8080` em outro container, com projeto, diretório e volume próprios |
 
-O [Dockerfile](../Dockerfile) instala a dependência de produção `node-sqlite3-wasm` com `npm ci`. O servidor só expõe `public/` e o endpoint do placar. O primeiro acesso à API cria o banco no volume. O recorde local de cada navegador é preservado. Partidas anteriores à instalação do placar não são importadas.
+O [Dockerfile](../Dockerfile) instala a dependência de produção `node-sqlite3-wasm` com `npm ci`. O servidor expõe `public/`, o placar e a [integração opcional com o Telegram](telegram.md). O primeiro acesso à API cria o banco no volume. O arquivo `/data/telegram.sqlite` guarda separadamente os dados temporários do bot. Preserve o volume nas atualizações. O recorde local de cada navegador é independente.
 
 Mantenha uma instância do Hugatto e o mesmo nome de projeto Compose. A atualização troca apenas o container do jogo. O serviço, a rede externa, o destino do proxy e o domínio continuam os mesmos. O Rubinho usa seu próprio banco. **Não monte o volume do Rubinho no Hugatto.**
 
@@ -25,10 +25,10 @@ Execute os comandos abaixo na raiz do projeto em um terminal Linux ou WSL com a 
 DESTINO=admin@IP_DO_SERVIDOR
 ssh "$DESTINO" 'mkdir -p /opt/stacks/hugatto/tools'
 scp -r public Dockerfile .dockerignore package.json package-lock.json compose.yaml compose.prod.yaml Caddyfile.hugatto "$DESTINO":/opt/stacks/hugatto/
-scp tools/server.js tools/leaderboard.js "$DESTINO":/opt/stacks/hugatto/tools/
+scp tools/server.js tools/http.js tools/leaderboard.js tools/telegram*.js "$DESTINO":/opt/stacks/hugatto/tools/
 ```
 
-O arquivo local `compose.override.yaml` fica fora do envio. As opções `-f` abaixo selecionam a configuração que liga o jogo à rede externa sem publicar portas no host. Execute no servidor após cada envio.
+O arquivo local `compose.override.yaml` fica fora do envio. As opções `-f` abaixo selecionam a configuração que liga o jogo à rede externa sem publicar portas no host. Para ativar o bot, prepare o `.env` no servidor antes de recriar o container e registre o [webhook](telegram.md#registrar-e-conferir-o-webhook) depois de confirmar a saúde do serviço. Execute no servidor após cada envio.
 
 ```sh
 cd /opt/stacks/hugatto
@@ -44,7 +44,7 @@ docker exec beammp-caddy wget -qO- http://hugatto:8080/ | grep '<title>'
 docker exec beammp-caddy wget -qO- http://hugatto:8080/api/scores
 ```
 
-Para construir sem iniciar, use `docker compose -f compose.yaml -f compose.prod.yaml build hugatto`. Para ver erros, use `docker compose -f compose.yaml -f compose.prod.yaml logs --tail 50 hugatto`.
+Para construir sem iniciar, use `docker compose -f compose.yaml -f compose.prod.yaml build hugatto`. Para ver erros, use `docker compose -f compose.yaml -f compose.prod.yaml logs --tail 50 hugatto`. Mantenha `config -q` na validação. A saída completa do Compose pode imprimir segredos.
 
 Atualizações do jogo dispensam recarga do Caddy. Se remover arquivos de `public/` no projeto, retire também as cópias obsoletas de `/opt/stacks/hugatto/public/` antes do build. Para voltar a uma versão anterior, reenvie a versão desejada e execute o mesmo comando de atualização. Uma versão antiga sem a API deixa o ranking inacessível enquanto estiver em uso.
 
@@ -127,6 +127,7 @@ Execute na máquina local a partir do projeto. O teste em navegadores requer as 
 ```sh
 curl -I http://hugatto.dibre.fun/
 curl -fsSI https://hugatto.dibre.fun/
+curl -fsSI https://hugatto.dibre.fun/telegram
 curl -fsS https://hugatto.dibre.fun/api/scores
 node tools/verify.js
 BASE_URL=https://hugatto.dibre.fun npm run test:browser

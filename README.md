@@ -2,11 +2,13 @@
 
 **[Jogar em hugatto.dibre.fun](https://hugatto.dibre.fun/)**
 
+No [@fliperamagamesbot](https://t.me/fliperamagamesbot), envie `/jogar` ou `/start` e toque em **Jogar**. Em grupos, use `/jogar@fliperamagamesbot`. O Telegram e a página web compartilham o mesmo jogo e as mesmas 10 melhores partidas.
+
 Escolha o Hugo e passe entre as torres. Cada par ultrapassado por inteiro vale um ponto. A cada cinco pontos, você sobe um nível. Bater em uma torre ou no chão encerra a partida e toca o **Hello Moto** se o som estiver ligado.
 
 | Ação | Controle |
 | --- | --- |
-| Identificar a partida | Digite seu nome ou apelido no início. O nome vai para o ranking público. Em branco, você joga como **Visitante**. |
+| Identificar a partida | No navegador, digite um apelido ou deixe em branco para jogar como **Visitante**. Pelo Telegram, confira na tela inicial o nome da sua conta que aparecerá no ranking público. |
 | Escolher o Hugo | Clique ou toque no personagem para ver os 11 trajes e a opção **Sortear**. As setas da tela e as teclas ← e → também trocam o traje. |
 | Decolar | Use **Jogar**, clique ou toque no céu, ou aperte **Espaço**. No campo de nome, **Enter** decola e **Esc** sai da edição. |
 | Ganhar altura | A cada clique, toque ou **Espaço**, o Hugo sobe. Solte e repita para outro impulso. |
@@ -37,7 +39,9 @@ Cada torre recebe a abertura correspondente à pontuação com que o Hugo vai se
 
 O servidor guarda cada partida concluída, inclusive com zero pontos. O ranking mostra as **10 melhores partidas** em ordem decrescente. Em caso de empate, aparece primeiro a que foi registrada antes. Um nome pode aparecer várias vezes. Ao pausar e sair pela casinha, a partida é abandonada sem envio.
 
-O nome deve começar com letra ou número e pode ter até 20 caracteres. Aceita acentos, espaços, ponto, apóstrofo, hífen e sublinhado. O servidor só aceita pontuações inteiras de 0 a 99.999. Não há cadastro ou autenticação. O servidor valida os valores recebidos e confia na partida calculada pelo navegador.
+O nome deve começar com letra ou número e pode ter até 20 caracteres. Aceita acentos, espaços, ponto, apóstrofo, hífen e sublinhado. O servidor só aceita pontuações inteiras de 0 a 99.999. A sessão do Telegram autentica a origem do nome. O navegador continua aceitando apelidos livres, então podem aparecer nomes iguais. Nos dois casos, a pontuação é calculada no cliente.
+
+O nome do Telegram vem de quem tocou em **Jogar**, mesmo quando outra pessoa pediu o jogo no grupo. O Hugatto combina nome e sobrenome, adapta os caracteres e limita o comprimento. Se o nome for inutilizável, usa o usuário sem `@` ou, na falta dele, **Jogador Telegram**. O apelido salvo no navegador fica preservado. Se a sessão expirar, abra o jogo de novo pelo botão do Telegram.
 
 Se a conexão falhar, você pode tentar enviar novamente na tela de resultado ou seguir jogando. A repetição do envio da mesma partida não duplica o registro. Sair dessa tela descarta a opção de reenviar. As preferências de som, traje, nome e o recorde do dispositivo ficam em `localStorage` nas chaves `hugatto.som`, `hugatto.hugo`, `hugatto.nome` e `hugatto.recorde`. Se o navegador bloquear esse armazenamento, as preferências duram até recarregar a página. O ranking continua compartilhado.
 
@@ -53,6 +57,10 @@ npm start
 Abra [127.0.0.1:4173](http://127.0.0.1:4173/). Para jogar em dois dispositivos na mesma rede de confiança, inicie com `HOST=0.0.0.0` e use o IP do computador em ambos. No PowerShell, defina `$env:HOST = '0.0.0.0'` antes de `npm start`. A variável `PORT` muda a porta do Node.
 
 O primeiro acesso a `/api/scores` cria `data/scores.sqlite` fora da pasta pública. Defina `HUGATTO_DATA_DIR` para escolher outro diretório com permissão de escrita. Mantenha uma instância do servidor por banco. Servir apenas os arquivos estáticos permite jogar, mas deixa o ranking indisponível.
+
+### Telegram opcional
+
+O jogo web funciona sem variáveis do bot. Para habilitar a [Gaming Platform](https://core.telegram.org/bots/games), registre o jogo com `/newgame` e siga o [guia de configuração, webhook e testes](docs/telegram.md). O Node lê o ambiente do processo. O Compose usa o `.env` do projeto. Evite registrar segredos no Git ou em arquivos públicos.
 
 ### Docker Compose
 
@@ -98,9 +106,9 @@ npx playwright install chromium firefox webkit
 npm run test:browser
 ```
 
-`npm test` exercita a física, a progressão, a repetição de cenários, a travessia em sequências longas e a API com bancos temporários. Inclui envios simultâneos, reenvios, validação e persistência ao trocar o processo do servidor.
+`npm test` exercita a física, a progressão, a repetição de cenários, a travessia em sequências longas e a API com bancos temporários. Inclui envios simultâneos, reenvios, validação e persistência ao trocar o processo do servidor. A Bot API simulada cobre os comandos, o callback, o uso único do código, a expiração e o ranking compartilhado.
 
-Os testes de navegador usam Chromium, Firefox e WebKit com teclado, mouse, toque emulado, retrato e paisagem. Por padrão, iniciam seu próprio servidor em `127.0.0.1:4174`, com banco em `test-results/board`. A suíte verifica uma partida de 40 pontos, o som, o reinício e o ranking em outro contexto de navegador. Com `BASE_URL`, os envios são simulados para preservar o placar da instalação.
+Os testes de navegador usam Chromium, Firefox e WebKit com teclado, mouse, toque emulado, retrato e paisagem. Por padrão, iniciam seu próprio servidor em `127.0.0.1:4174`, com banco em `test-results/board`. A suíte verifica uma partida de 40 pontos, o som, o reinício e o ranking em outro contexto de navegador. A entrada do Telegram simula a sessão, a rotação durante o voo, a área útil e o reenvio de resultado. Com `BASE_URL`, os envios são simulados para preservar o placar da instalação.
 
 ```sh
 BASE_URL=https://hugatto.dibre.fun npm run test:browser

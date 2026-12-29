@@ -5,6 +5,7 @@ import { SKINS } from './skins.js'
 import { SCENES, sceneForLevel } from './scenes.js'
 import { MAX_NAME, playerName } from './score-rules.js'
 import { saveResult, setupLeaderboard } from './leaderboard.js'
+import { openTelegram, reopen, viaTelegram } from './telegram.js'
 
 const get = id => document.getElementById(id)
 const canvas = get('game')
@@ -156,7 +157,7 @@ function announceLevel() {
 }
 
 function start() {
-  if (screen === 'menu') {
+  if (screen === 'menu' && !viaTelegram) {
     const raw = player.value.trim()
     const value = raw ? playerName(raw) : 'Visitante'
     if (!value) {
@@ -261,13 +262,33 @@ function fullscreenAction() {
   get('fullscreen').querySelector('use').setAttribute('href', full ? '#shrink' : '#expand')
 }
 
+// Embedded browsers and software keyboards can resize or pan just the
+// visual viewport. The same ResizeObserver below handles all canvas changes.
+function fitViewport() {
+  const view = window.visualViewport
+  if (!view) return
+  const sync = () => {
+    const root = document.documentElement.style
+    const clipped = Math.abs(view.scale - 1) < .01 && view.height < innerHeight - 1
+    root.setProperty('--view-height', clipped ? `${view.height}px` : '100dvh')
+    root.setProperty('--view-top', clipped ? `${view.offsetTop}px` : '0px')
+    app.toggleAttribute('data-keyboard', clipped && !viaTelegram && view.height < innerHeight - 80)
+  }
+  view.addEventListener('resize', sync)
+  view.addEventListener('scroll', sync)
+  window.addEventListener('resize', sync)
+  sync()
+}
+
 function controls() {
-  player.maxLength = MAX_NAME
-  player.value = playerName(read('nome')) || ''
-  get('name-error').textContent = `Use até ${MAX_NAME} caracteres. Comece com letra ou número e evite símbolos.`
-  player.oninput = () => {
-    get('name-error').hidden = true
-    player.removeAttribute('aria-invalid')
+  if (!viaTelegram) {
+    player.maxLength = MAX_NAME
+    player.value = playerName(read('nome')) || ''
+    get('name-error').textContent = `Use até ${MAX_NAME} caracteres. Comece com letra ou número e evite símbolos.`
+    player.oninput = () => {
+      get('name-error').hidden = true
+      player.removeAttribute('aria-invalid')
+    }
   }
   get('previous').onclick = () => choose(-1)
   get('next').onclick = () => choose(1)
@@ -346,6 +367,19 @@ function controls() {
 }
 
 async function init() {
+  fitViewport()
+  if (viaTelegram) {
+    player.disabled = true
+    player.closest('label').hidden = true
+    get('name-help').hidden = true
+    const name = await openTelegram().catch(() => null)
+    if (!name) {
+      get('loading').textContent = reopen
+      return
+    }
+    get('telegram-name').textContent = name
+    get('telegram-player').hidden = false
+  }
   // Extra panoramas load independently. A missing scene never blocks play.
   for (const scene of SCENES) {
     const image = new Image()

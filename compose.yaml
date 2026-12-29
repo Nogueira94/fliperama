@@ -4,6 +4,12 @@ services:
     build: .
     restart: unless-stopped
     read_only: true
+    environment:
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_BOT_USERNAME: ${TELEGRAM_BOT_USERNAME:-}
+      TELEGRAM_GAME_SHORT_NAME: ${TELEGRAM_GAME_SHORT_NAME:-}
+      TELEGRAM_WEBHOOK_SECRET: ${TELEGRAM_WEBHOOK_SECRET:-}
+      TELEGRAM_ORIGIN: ${TELEGRAM_ORIGIN:-https://hugatto.dibre.fun}
     volumes:
       - scores:/data
     tmpfs:

@@ -3,6 +3,10 @@
 !package.json
 !package-lock.json
 !tools/server.js
+!tools/http.js
 !tools/leaderboard.js
+!tools/telegram.js
+!tools/telegram-store.js
+!tools/telegram-webhook.js
 !public/
 !public/**

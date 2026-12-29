@@ -1,4 +1,5 @@
 import { playerName, validScore, TOP } from './score-rules.js'
+import { reopen, viaTelegram } from './telegram.js'
 
 const get = id => document.getElementById(id)
 const dialog = get('ranking')
@@ -14,13 +15,15 @@ async function request(entry) {
   const controller = new AbortController()
   const timeout = setTimeout(() => controller.abort(), 5000)
   try {
-    const response = await fetch('/api/scores', {
+    const authenticated = viaTelegram && !!entry
+    const response = await fetch(authenticated ? '/api/telegram/scores' : '/api/scores', {
       signal: controller.signal,
       method: entry ? 'POST' : 'GET',
       headers: entry ? { 'Content-Type': 'application/json' } : {},
       body: entry && JSON.stringify(entry),
       keepalive: !!entry,
     })
+    if (authenticated && response.status === 401) throw new Error(reopen)
     if (!response.ok) throw new Error('Placar indisponível')
     const data = await response.json()
     if (!Array.isArray(data?.scores) || data.scores.length > TOP ||
@@ -77,9 +80,9 @@ async function send(entry) {
       revision++
       render(scores)
     }
-  } catch {
+  } catch (error) {
     if (entry !== currentRun) return
-    feedback.textContent = 'Sem conexão com o placar.'
+    feedback.textContent = error.message === reopen ? reopen : 'Sem conexão com o placar.'
     retry.hidden = false
   }
 }
@@ -87,7 +90,7 @@ async function send(entry) {
 export function saveResult(name, score) {
   const bytes = crypto.getRandomValues(new Uint8Array(16))
   const run = Array.from(bytes, n => n.toString(16).padStart(2, '0')).join('')
-  currentRun = { name, score, run }
+  currentRun = viaTelegram ? { score, run } : { name, score, run }
   savedId = null
   send(currentRun)
 }
