@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { RULES, RIVALS, advance, fillTrack, flap, startGame, tilt, touchesTower } from '../public/js/game.js'
+import { RULES, RIVALS, advance, fillTrack, flap, gapForLevel, levelForScore, startGame, tilt, touchesTower } from '../public/js/game.js'
+import { SCENES, panoramaFrame, sceneForLevel } from '../public/js/scenes.js'
 
 function seeded(seed) {
   return () => {
@@ -118,6 +119,8 @@ test('o jogo continua atravessável mesmo na dificuldade máxima e ao girar a te
     // This pilot sees only the next unpassed gate and taps at 30 Hz or less.
     while (!game.hit && game.score < 100 && game.elapsed < 200) {
       const next = game.gates.find(g => !g.passed)
+      assert.equal(game.level, levelForScore(game.score))
+      assert.equal(next.gap, gapForLevel(game.level))
       if (game.y >= next.center + 25 && game.vy >= 0) flap(game)
       const portrait = game.score % 2 === 0
       advance(game, 1 / 30, portrait ? 85 : 510, portrait ? 210 : 1460)
@@ -125,5 +128,57 @@ test('o jogo continua atravessável mesmo na dificuldade máxima e ao girar a te
     }
     assert.equal(game.score, 100, 'seed ' + seed)
     assert.equal(game.hit, null)
+  }
+})
+
+test('cada quinto par completo troca o cenário e estreita o próximo vão, inclusive na segunda volta', () => {
+  const game = startGame(seeded(5))
+  const levels = []
+  fillTrack(game, RULES.spacing * 50)
+  const original = game.gates.map(g => g.gap)
+  assert.equal(game.level, 1)
+  assert.equal(game.levelStart, 0)
+  let distance = 0
+  for (let i = 0; i < 50; i++) {
+    const gate = game.gates.find(g => !g.passed)
+    if (i % 5 === 0) levels.push([game.level, sceneForLevel(game.level).id, gate.gap])
+    assert.equal(gate.gap, original[i])
+    assert.equal(gate.gap, Math.max(176, 224 - 6 * Math.floor(i / 5)))
+    game.distance = gate.x + RULES.gateWidth / 2 + RULES.radius - 2
+    game.y = gate.center
+    game.vy = 0
+    advance(game, RULES.step)
+    assert.equal(game.score, i)
+    assert.equal(game.level, Math.floor(i / 5) + 1)
+    advance(game, RULES.step)
+    assert.equal(game.score, i + 1)
+    assert.equal(game.level, Math.floor((i + 1) / 5) + 1)
+    if ((i + 1) % 5 === 0) distance = game.distance
+    assert.equal(game.levelStart, distance)
+  }
+  assert.deepEqual(levels, [
+    [1, 'rio', 224], [2, 'unb', 218], [3, 'itau', 212], [4, 'maracana', 206],
+    [5, 'hugos-mansion', 200], [6, 'quarto', 194], [7, 'podcast', 188],
+    [8, 'rio', 182], [9, 'unb', 176], [10, 'itau', 176],
+  ])
+  const fresh = startGame()
+  assert.equal(fresh.level, 1)
+  assert.equal(fresh.gates[0].gap, RULES.initialGap)
+  assert.equal(sceneForLevel(fresh.level).id, 'rio')
+})
+
+test('os sete panoramas mantêm a proporção e o ponto de interesse ao girar ou repetir a pista', () => {
+  assert.equal(new Set(SCENES.map(scene => scene.id)).size, 7)
+  for (const [i, scene] of SCENES.entries()) {
+    assert.equal(sceneForLevel(i + 1 + 20 * SCENES.length), scene)
+    for (const width of [275, 333, 480, 720, 1280, 1558, 1930, 2900]) {
+      for (const travel of [0, 500, 1400]) {
+        const { x, w, h } = panoramaFrame(scene, width, travel)
+        assert.equal(w / h, 3)
+        assert.ok(h <= RULES.floor)
+        assert.ok(x + w * scene.focus > 0 && x + w * scene.focus < width)
+        if (width <= w) assert.ok(x <= 0 && x + w >= width)
+      }
+    }
   }
 })

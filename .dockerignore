@@ -1,5 +1,8 @@
 **
 !Dockerfile
-!nginx.conf
+!package.json
+!package-lock.json
+!tools/server.js
+!tools/leaderboard.js
 !public/
 !public/**

@@ -12,7 +12,9 @@ export const RULES = Object.freeze({
   startY: 315,
   speed: 158,
   maxSpeed: 212,
+  gatesPerLevel: 5,
   initialGap: 224,
+  gapStep: 6,
   minGap: 176,
   spacing: 273,
   minSpacing: 248,
@@ -29,6 +31,14 @@ const clamp = (v, min, max) => Math.min(max, Math.max(min, v))
 const difficulty = (count) => Math.min(1, count / RULES.hardestAt)
 const mix = (a, b, t) => a + (b - a) * t
 
+export function levelForScore(score) {
+  return 1 + Math.floor(score / RULES.gatesPerLevel)
+}
+
+export function gapForLevel(level) {
+  return Math.max(RULES.minGap, RULES.initialGap - (level - 1) * RULES.gapStep)
+}
+
 // Draw a shuffled deck. Don't repeat an opponent across a deck boundary.
 function nextRival(game, previous) {
   const { deck, random } = game
@@ -44,8 +54,11 @@ function nextRival(game, previous) {
 }
 
 function nextGate(game, previous) {
-  const t = difficulty(game.generated++)
-  const gap = mix(RULES.initialGap, RULES.minGap, t)
+  // Wide screens generate more gates ahead. Use the score on approach so a
+  // gate never changes size mid-flight and every viewport gets the same gap.
+  const index = game.generated++
+  const t = difficulty(index)
+  const gap = gapForLevel(levelForScore(index))
   const margin = RULES.minTower + gap / 2
   // Sample only the reachable band. Even at full speed the shift is smaller
   // than the usable gap, leaving room to correct after clearing a pair.
@@ -73,7 +86,7 @@ export function fillTrack(game, visibleAhead) {
 export function startGame(random = Math.random) {
   const game = {
     random, deck: [], generated: 0, gates: [],
-    score: 0, distance: 0, y: RULES.startY, vy: -RULES.impulse,
+    score: 0, level: 1, levelStart: 0, distance: 0, y: RULES.startY, vy: -RULES.impulse,
     elapsed: 0, remainder: 0, hit: null,
   }
   fillTrack(game, 0)
@@ -121,6 +134,11 @@ function step(game) {
     if (dx < -passAt) {
       gate.passed = true
       game.score++
+      const level = levelForScore(game.score)
+      if (level !== game.level) {
+        game.level = level
+        game.levelStart = game.distance
+      }
       continue
     }
     const clearance = gate.gap / 2 - Math.abs(game.y - gate.center)

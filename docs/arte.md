@@ -1,8 +1,8 @@
 # Arte e trajes do Hugo
 
-Os PNGs fornecidos na raiz já têm canal alfa. O cinza que alguns visualizadores mostram nos pixels transparentes desaparece na composição do navegador. Os trajes publicados são conversões diretas dos PNGs para WebP de 200 × 200 com compressão sem perdas. Cada um preserva o enquadramento do personagem voltado para a direita.
+Os trajes publicados são conversões diretas dos PNGs para WebP de 200 × 200 com compressão sem perdas e canal alfa. Cada um preserva o enquadramento do personagem voltado para a direita. Os PNGs de origem dos trajes e dos cenários estão no histórico do Git, na revisão `320bad2`. Só as versões de jogo ficam na árvore de trabalho.
 
-| Traje | Original na raiz | Sprite em `public/assets/` |
+| Traje | Original em `320bad2` | Sprite em `public/assets/` |
 | --- | --- | --- |
 | Clássico | `1798499989126.png` | [hugo.webp](../public/assets/hugo.webp) |
 | Flamengo | `1798500573462.png` | [flamengo.webp](../public/assets/flamengo.webp) |
@@ -30,9 +30,20 @@ ffmpeg -i piloto.png -vf "scale=200:200:flags=neighbor,format=bgra" -frames:v 1 
 
 O ícone de aba é [icon.png](../public/assets/icon.png). Se quiser que acompanhe o novo clássico, exporte também uma cópia quadrada de 80 × 80 em PNG.
 
-## Outras artes
+## Cenários
 
-- O panorama do Rio foi criado para o jogo com a ferramenta integrada de geração de imagens, a partir deste [prompt](prompt-rio.txt). A versão publicada é [public/assets/rio.png](../public/assets/rio.png), com 600 × 200 pixels e céu transparente. Os panoramas adicionais da raiz não entram na imagem Docker.
+Os sete panoramas ficam em [public/assets/scenes/](../public/assets/scenes/). Os nomes dos arquivos seguem os dos PNGs de origem. O panorama `scenes/itau.webp` e o traje `itau.webp` são arquivos diferentes. O Rio do menu, [public/assets/rio.png](../public/assets/rio.png), tem 600 × 200 pixels e também serve de reserva se um cenário falhar. Foi criado para o jogo com este [prompt](prompt-rio.txt).
+
+Cada cenário de voo usa uma imagem WebP de 864 × 288 pixels com transparência no céu. Para converter outro panorama de 3456 × 1152 com FFmpeg, use o comando abaixo.
+
+```sh
+ffmpeg -i cidade.png -vf "scale=864:288:flags=area,format=bgra" -frames:v 1 -c:v libwebp -lossless 1 -compression_level 6 public/assets/scenes/cidade.webp
+```
+
+Cadastre a imagem em [scenes.js](../public/js/scenes.js) na posição desejada. O campo `id` identifica o arquivo, `label` dá nome ao cenário e `focus` indica o ponto horizontal a manter visível no celular, de 0 à esquerda até 1 à direita. Use `water: true` nos panoramas com água para desenhar reflexos e vegetação ou configure as quatro cores de `sky` para mudar a luz do céu. Confira o recorte no início e no fim de um nível em retrato e paisagem.
+
+## Outras artes e som
+
 - As nuvens, a vegetação, o chão e as torres são sprites originais desenhados em pequenos canvases por [landscape.js](../public/js/landscape.js) e [robots.js](../public/js/robots.js). O título está em [hugatto.svg](../public/assets/hugatto.svg).
 - A fonte Jersey 10 é servida localmente com a [licença SIL Open Font License 1.1](../public/assets/fonts/OFL.txt).
-- Os efeitos curtos do jogo são sintetizados na hora em [sound.js](../public/js/sound.js).
+- [sound.js](../public/js/sound.js) sintetiza os efeitos curtos. Na colisão, toca o [MP3 fornecido](../public/assets/hello-moto.mp3). O botão de som, a casinha e o reinício interrompem a reprodução. O efeito de colisão sintetizado continua disponível se o navegador usar Web Audio e o MP3 não estiver pronto.

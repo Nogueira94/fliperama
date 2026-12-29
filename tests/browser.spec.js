@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test'
 import { SKINS } from '../public/js/skins.js'
 import { RIVALS } from '../public/js/game.js'
+import { SCENES } from '../public/js/scenes.js'
 
 const state = (page, screen) => expect(page.locator('#app')).toHaveAttribute('data-screen', screen)
 const screenTap = async (page, touch) => {
@@ -19,6 +20,11 @@ async function tick(page, ms) {
 }
 
 test.beforeEach(async ({ page }) => {
+  // Never publish synthetic runs when checking a deployed site.
+  if (process.env.BASE_URL) await page.route('**/api/scores', route => {
+    if (route.request().method() === 'POST') return route.fulfill({ json: { id: 1, scores: [] } })
+    return route.continue()
+  })
   const time = new Date('2026-03-01T10:00:00Z')
   await page.clock.install({ time })
   await page.clock.pauseAt(new Date(time.getTime() + 1000))
@@ -146,19 +152,26 @@ test('telas estreitas e paisagem mantêm os controles dentro da área visível',
         return left >= 0 && top >= 0 && right <= innerWidth && bottom <= innerHeight
       }
       return {
-        allInside: ['#logo', '#previous', '#next', '#play', '#sound', '.record', '.hint'].every(visible),
+        allInside: ['#logo', '#previous', '#next', '#player', '#open-ranking', '#play', '#sound', '.record', '.hint'].every(visible),
         logoAbove: area('#logo').bottom < area('#hero').top,
-        selectorAbove: area('#outfit').bottom < area('#play').top,
+        selectorAbove: area('#outfit').bottom < area('.name-field').top,
+        nameClear: area('.name-field').bottom <= area('#play').top || area('.name-field').right <= area('#play').left,
+        rankingClear: area('#open-ranking').right < area('#sound').left,
         noScroll: document.documentElement.scrollWidth <= innerWidth && document.documentElement.scrollHeight <= innerHeight,
       }
     })
-    expect(result, width + '×' + height).toEqual({ allInside: true, logoAbove: true, selectorAbove: true, noScroll: true })
+    expect(result, width + '×' + height).toEqual({
+      allInside: true, logoAbove: true, selectorAbove: true, nameClear: true, rankingClear: true, noScroll: true,
+    })
     await page.locator('#wardrobe').click()
     const gallery = await page.locator('#gallery').boundingBox()
     expect(gallery.y).toBeGreaterThanOrEqual(0)
     expect(gallery.y + gallery.height).toBeLessThanOrEqual(height)
     await page.locator('#close').click()
     await page.keyboard.press('Space')
+    await tick(page, 100)
+    const [badge, score] = await Promise.all(['#level-badge', '#score'].map(q => page.locator(q).boundingBox()))
+    expect(badge.x + badge.width).toBeLessThan(score.x)
     await tick(page, 1720)
     await state(page, 'over')
     const bounds = await page.locator('#overlay .panel').boundingBox()
@@ -169,6 +182,195 @@ test('telas estreitas e paisagem mantêm os controles dentro da área visível',
     expect(home).toBeGreaterThanOrEqual(44)
     await page.locator('#home').click()
   }
+})
+
+test('nome aceita espaços e acentos sem acionar atalhos, valida e fica salvo', async ({ page }) => {
+  const field = page.getByRole('textbox', { name: 'Seu nome no ranking' })
+  await field.fill('<Ana>')
+  await page.keyboard.press('Enter')
+  await state(page, 'menu')
+  await expect(page.locator('#name-error')).toBeVisible()
+  await expect(field).toHaveAttribute('aria-invalid', 'true')
+  await field.fill('Ana')
+  await page.keyboard.press('Space')
+  await page.keyboard.type('M P')
+  await page.keyboard.press('ArrowLeft')
+  await expect(field).toHaveValue('Ana M P')
+  await expect(page.locator('#sound')).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('#outfit-name')).toHaveText('Clássico')
+  await expect(page.locator('#name-error')).toBeHidden()
+  await field.fill('  João   César ')
+  await page.keyboard.press('Enter')
+  await state(page, 'playing')
+  await page.keyboard.press('p')
+  await expect(page.locator('#result-row')).toBeHidden()
+  await page.locator('#home').click()
+  await page.reload()
+  await state(page, 'menu')
+  await expect(field).toHaveValue('João César')
+})
+
+test('uma partida chega ao nível 9, repete os cenários, salva para outro jogador e reinicia', async ({ page, browser }, testInfo) => {
+  test.setTimeout(60_000)
+  // Keep the gaps centered and observe the images actually painted on the
+  // canvas. All input, collisions and score changes still go through the game.
+  await page.evaluate(() => {
+    Math.random = () => .5
+    window.backgrounds = []
+    const draw = CanvasRenderingContext2D.prototype.drawImage
+    CanvasRenderingContext2D.prototype.drawImage = function (image, ...args) {
+      if (this.canvas.id === 'game' && image.src?.includes('/scenes/')) {
+        const id = image.src.split('/').pop().split('.')[0]
+        if (window.backgrounds.at(-1) !== id) window.backgrounds.push(id)
+      }
+      return draw.call(this, image, ...args)
+    }
+  })
+  const name = 'Piloto ' + testInfo.project.name
+  await page.locator('#player').fill(name)
+  await page.locator('#play').click()
+  let level = 0
+  const scenes = [...SCENES, ...SCENES.slice(0, 2)]
+  for (let i = 0; i < 95; i++) {
+    // At 120 Hz a flap returns to its initial height in about 630.6 ms.
+    const dt = Math.round((i + 1) * 630.6) - Math.round(i * 630.6) + (i === 0 ? 25 : 0)
+    await page.clock.fastForward(315)
+    await page.clock.fastForward(dt - 315)
+    const points = Number(await page.locator('#score').textContent())
+    if (points >= level * 5) {
+      level++
+      await expect(page.locator('#level')).toHaveText('Nível ' + level)
+      await expect(page.locator('#level-up')).toBeVisible()
+      await expect(page.locator('#level-up')).toHaveText(`Nível ${level} · ${scenes[level - 1].label}`)
+      if (level === 2) {
+        await page.keyboard.press('p')
+        await expect(page.locator('#end-level')).toHaveText('2')
+        await page.keyboard.press('p')
+      }
+    }
+    if (points >= 40) break
+    await page.keyboard.press('Space')
+  }
+  expect(level).toBe(9)
+  expect(await page.evaluate(() => window.backgrounds)).toEqual(scenes.map(scene => scene.id))
+  await tick(page, 2000)
+  await state(page, 'over')
+  await expect(page.locator('#points')).toHaveText('40')
+  await expect(page.locator('#end-level')).toHaveText('9')
+  if (!process.env.BASE_URL) {
+    await expect(page.locator('#save-status')).toContainText('Salvo!')
+    await page.locator('#over-ranking').click()
+    await expect(page.locator('#standings [aria-current] bdi')).toHaveText(name)
+    await page.locator('#close-ranking').click()
+    const other = await browser.newPage({ viewport: { width: 375, height: 812 } })
+    try {
+      await other.goto(page.url())
+      await other.locator('#open-ranking').click()
+      await expect(other.locator('#standings li').filter({ hasText: name }).locator('span:last-child')).toHaveText('40')
+      await expect(other.locator('#player')).toHaveValue('')
+    } finally { await other.close() }
+  }
+  await page.locator('#again').click()
+  await tick(page, 100)
+  await state(page, 'playing')
+  await expect(page.locator('#score')).toHaveText('0')
+  await expect(page.locator('#level')).toHaveText('Nível 1')
+  expect(await page.evaluate(() => window.backgrounds.at(-1))).toBe('rio')
+})
+
+test('erros ao carregar e salvar permitem repetir o envio e continuar jogando', async ({ page }) => {
+  const sent = []
+  let online = false
+  await page.route('**/api/scores', route => {
+    const post = route.request().method() === 'POST'
+    if (post) sent.push(route.request().postDataJSON())
+    if (!online) return route.abort('failed')
+    return route.fulfill({ json: { id: 8, scores: [{ id: 8, name: 'Visitante', score: 0 }] } })
+  })
+  await page.locator('#open-ranking').click()
+  await expect(page.locator('#ranking-status')).toContainText('Verifique a conexão')
+  await page.keyboard.press('m')
+  await expect(page.locator('#sound')).toHaveAttribute('aria-pressed', 'true')
+  await state(page, 'menu')
+  await page.locator('#close-ranking').click()
+  await page.locator('#play').click()
+  await tick(page, 1750)
+  await state(page, 'over')
+  await expect(page.locator('#save-status')).toContainText('Sem conexão')
+  expect(sent).toHaveLength(1)
+  expect(sent[0]).toMatchObject({ name: 'Visitante', score: 0 })
+  online = true
+  await page.locator('#retry').click()
+  await expect(page.locator('#save-status')).toContainText('1º lugar')
+  expect(sent).toEqual([sent[0], sent[0]])
+  await page.locator('#over-ranking').click()
+  await expect(page.locator('#standings li')).toHaveCount(1)
+  await page.locator('#close-ranking').click()
+  await page.keyboard.press('Space')
+  await state(page, 'playing')
+})
+
+test('o MP3 toca uma vez na queda, é cortado no reinício e respeita o som desligado', async ({ page }) => {
+  await page.evaluate(() => {
+    window.audioLog = []
+    // Both paths use the real browser decoder and playback methods.
+    if (window.AudioContext) {
+      const decode = AudioContext.prototype.decodeAudioData
+      AudioContext.prototype.decodeAudioData = async function (data) {
+        const buffer = await decode.call(this, data)
+        window.sampleLength = buffer.duration
+        return buffer
+      }
+    }
+    const proto = window.AudioContext ? AudioBufferSourceNode.prototype : HTMLMediaElement.prototype
+    for (const [method, action] of window.AudioContext
+      ? [['start', 'play'], ['stop', 'stop']] : [['play', 'play'], ['pause', 'stop']]) {
+      const original = proto[method]
+      proto[method] = function (...args) {
+        if (this.buffer?.duration > 3 || (this.src?.endsWith('/hello-moto.mp3') && (method === 'play' || !this.paused))) {
+          window.audioLog.push(action)
+        }
+        return original.apply(this, args)
+      }
+    }
+  })
+  await page.locator('#play').click()
+  await expect.poll(() => page.evaluate(() => !window.AudioContext || window.sampleLength > 3)).toBe(true)
+  await tick(page, 1800)
+  await state(page, 'over')
+  expect(await page.evaluate(() => window.audioLog)).toEqual(['play'])
+  await page.locator('#again').click()
+  await page.locator('#sound').click()
+  await tick(page, 1800)
+  await state(page, 'over')
+  expect(await page.evaluate(() => window.audioLog)).toEqual(['play', 'stop'])
+})
+
+test('ranking vazio, atualização e dez posições em retrato e paisagem', async ({ page }) => {
+  const rows = Array.from({ length: 10 }, (_, i) => ({ id: i + 1, name: 'Piloto ' + (i + 1), score: 100 - i }))
+  let scores = []
+  await page.route('**/api/scores', route => route.fulfill({ json: { scores } }))
+  await page.locator('#open-ranking').click()
+  await expect(page.locator('#ranking-status')).toContainText('Nenhuma partida')
+  scores = rows
+  await page.locator('#refresh').click()
+  await expect(page.locator('#standings li')).toHaveCount(10)
+  await expect(page.locator('#standings bdi')).toHaveText(rows.map(row => row.name))
+  for (const [width, height] of [[320, 480], [390, 844], [568, 320], [844, 390], [1366, 768]]) {
+    await page.setViewportSize({ width, height })
+    await tick(page, 120)
+    const visible = await page.evaluate(() => {
+      const controls = document.querySelectorAll('#close-ranking, #refresh, #standings li')
+      return [...controls].every(node => {
+        const rect = node.getBoundingClientRect()
+        return rect.left >= 0 && rect.top >= 0 && rect.right <= innerWidth && rect.bottom <= innerHeight
+      })
+    })
+    expect(visible, width + '×' + height).toBe(true)
+  }
+  await page.keyboard.press('Escape')
+  await expect(page.locator('#ranking')).toBeHidden()
+  await state(page, 'menu')
 })
 
 test('os sprites têm cantos transparentes e a página usa só arquivos locais', async ({ page }) => {

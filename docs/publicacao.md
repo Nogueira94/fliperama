@@ -1,6 +1,6 @@
 # Publicação no servidor do Rubinho
 
-Acesse [hugatto.dibre.fun](https://hugatto.dibre.fun/). O Hugatto é uma aplicação estática independente em `/opt/stacks/hugatto`. O Nginx roda como usuário `nginx` com raiz somente leitura, arquivos temporários em memória e uma verificação de saúde em `127.0.0.1:8080` dentro do container.
+Acesse [hugatto.dibre.fun](https://hugatto.dibre.fun/). O projeto em `/opt/stacks/hugatto` usa um único container para o jogo e o placar compartilhado. O servidor Node.js 24 roda como usuário `node`, com raiz somente leitura, temporários em memória e um volume de dados. A verificação de saúde acessa `/` e `/api/scores` dentro do container.
 
 | Componente | Configuração de produção |
 | --- | --- |
@@ -8,11 +8,14 @@ Acesse [hugatto.dibre.fun](https://hugatto.dibre.fun/). O Hugatto é uma aplica�
 | Arquivos | [compose.yaml](../compose.yaml) e [compose.prod.yaml](../compose.prod.yaml) |
 | Rede | `beammp-manager_default`, externa. Use `PROXY_NETWORK` para mudar a rede. |
 | Destino interno do Caddy | `hugatto:8080` |
+| Banco do Hugatto | SQLite em `/data/scores.sqlite`, volume Docker `hugatto_scores` |
 | Proxy existente | `beammp-caddy`, com portas públicas 80 e 443 |
 | Configuração do proxy | `/opt/stacks/beammp-manager/caddy/Caddyfile`, montado em `/etc/caddy/Caddyfile` |
 | Rubinho | `rubinho:8080` em outro container, com projeto, diretório e volume próprios |
 
-A imagem inclui apenas o conteúdo de `public/` e a configuração do Nginx. O Nginx revalida o cache com o navegador. Não há servidor Node, credenciais, banco de dados ou volume persistente para o jogo.
+O [Dockerfile](../Dockerfile) instala a dependência de produção `node-sqlite3-wasm` com `npm ci`. O servidor só expõe `public/` e o endpoint do placar. O primeiro acesso à API cria o banco no volume. O recorde local de cada navegador é preservado. Partidas anteriores à instalação do placar não são importadas.
+
+Mantenha uma instância do Hugatto e o mesmo nome de projeto Compose. A atualização troca apenas o container do jogo. O serviço, a rede externa, o destino do proxy e o domínio continuam os mesmos. O Rubinho usa seu próprio banco. **Não monte o volume do Rubinho no Hugatto.**
 
 ## Construir, iniciar e atualizar
 
@@ -20,27 +23,73 @@ Execute os comandos abaixo na raiz do projeto em um terminal Linux ou WSL com a 
 
 ```sh
 DESTINO=admin@IP_DO_SERVIDOR
-ssh "$DESTINO" 'mkdir -p /opt/stacks/hugatto'
-scp -r public Dockerfile .dockerignore nginx.conf compose.yaml compose.prod.yaml Caddyfile.hugatto "$DESTINO":/opt/stacks/hugatto/
+ssh "$DESTINO" 'mkdir -p /opt/stacks/hugatto/tools'
+scp -r public Dockerfile .dockerignore package.json package-lock.json compose.yaml compose.prod.yaml Caddyfile.hugatto "$DESTINO":/opt/stacks/hugatto/
+scp tools/server.js tools/leaderboard.js "$DESTINO":/opt/stacks/hugatto/tools/
 ```
 
 O arquivo local `compose.override.yaml` fica fora do envio. As opções `-f` abaixo selecionam a configuração que liga o jogo à rede externa sem publicar portas no host. Execute no servidor após cada envio.
 
 ```sh
 cd /opt/stacks/hugatto
-find public -type d -exec chmod 0755 {} +
-find public -type f -exec chmod 0644 {} +
-chmod 0644 Dockerfile .dockerignore nginx.conf compose.yaml compose.prod.yaml Caddyfile.hugatto
+find public tools -type d -exec chmod 0755 {} +
+find public tools -type f -exec chmod 0644 {} +
+chmod 0644 Dockerfile .dockerignore package.json package-lock.json compose.yaml compose.prod.yaml Caddyfile.hugatto
 docker network inspect beammp-manager_default --format '{{.Name}}'
 docker compose -f compose.yaml -f compose.prod.yaml config -q
 docker compose -f compose.yaml -f compose.prod.yaml up -d --build --no-deps --wait hugatto
 docker compose -f compose.yaml -f compose.prod.yaml ps
+docker volume inspect hugatto_scores --format '{{.Name}}'
 docker exec beammp-caddy wget -qO- http://hugatto:8080/ | grep '<title>'
+docker exec beammp-caddy wget -qO- http://hugatto:8080/api/scores
 ```
 
 Para construir sem iniciar, use `docker compose -f compose.yaml -f compose.prod.yaml build hugatto`. Para ver erros, use `docker compose -f compose.yaml -f compose.prod.yaml logs --tail 50 hugatto`.
 
-Atualizações do jogo dispensam recarga do Caddy. Se remover arquivos de `public/` no projeto, retire também as cópias obsoletas de `/opt/stacks/hugatto/public/` antes do build. Para voltar a uma versão anterior, reenvie a versão desejada e execute o mesmo comando de atualização. O recorde de cada jogador continua no navegador.
+Atualizações do jogo dispensam recarga do Caddy. Se remover arquivos de `public/` no projeto, retire também as cópias obsoletas de `/opt/stacks/hugatto/public/` antes do build. Para voltar a uma versão anterior, reenvie a versão desejada e execute o mesmo comando de atualização. Uma versão antiga sem a API deixa o ranking inacessível enquanto estiver em uso.
+
+## Persistência e cópia de segurança
+
+O volume `hugatto_scores` sobrevive a reinício, reconstrução, recriação do container e `docker compose down`. **Não use `down -v` nem remova esse volume** se quiser preservar o ranking. O volume fica no host Docker. Ao mudar de máquina, leve também uma cópia do banco.
+
+Para fazer uma cópia consistente, interrompa somente o Hugatto enquanto copia o arquivo. O bloco abaixo religa o jogo mesmo se a cópia falhar. Execute no servidor após a primeira inicialização e antes de mudanças no banco.
+
+```sh
+cd /opt/stacks/hugatto
+(
+    set -eu
+    umask 077
+    mkdir -p -m 700 backups
+    destino="backups/scores-$(date -u +%Y%m%dT%H%M%SZ).sqlite"
+    docker compose -f compose.yaml -f compose.prod.yaml stop hugatto
+    trap 'docker compose -f compose.yaml -f compose.prod.yaml up -d --no-deps --wait hugatto' EXIT
+    docker compose -f compose.yaml -f compose.prod.yaml cp hugatto:/data/scores.sqlite "$destino"
+    chmod 600 "$destino"
+    test -s "$destino"
+    printf 'Banco salvo em %s\n' "$destino"
+)
+```
+
+Para restaurar uma cópia, guarde primeiro o placar atual e pare o Hugatto. O banco restaurado substitui as partidas do volume. Grave-o como o usuário `node` e confira a integridade antes de substituir o arquivo. A etapa de verificação ao final desta página permite conferir o resultado.
+
+```sh
+cd /opt/stacks/hugatto
+origem=backups/scores-AAAAMMDDTHHMMSSZ.sqlite
+test -s "$origem" &&
+docker compose -f compose.yaml -f compose.prod.yaml stop hugatto &&
+docker compose -f compose.yaml -f compose.prod.yaml run --rm --no-deps -T hugatto node --input-type=module -e '
+  import { readFileSync, renameSync, writeFileSync } from "node:fs"
+  import sqlite from "node-sqlite3-wasm"
+  const path = "/data/restore.sqlite"
+  writeFileSync(path, readFileSync(0))
+  const db = new sqlite.Database(path, { readOnly: true })
+  if (db.get("PRAGMA integrity_check").integrity_check !== "ok") throw Error("Banco inválido")
+  db.get("SELECT id, name, score, run FROM scores LIMIT 1")
+  db.close()
+  renameSync(path, "/data/scores.sqlite")
+' < "$origem"
+docker compose -f compose.yaml -f compose.prod.yaml up -d --no-deps --wait hugatto
+```
 
 ## DNS e HTTPS na primeira instalação
 
@@ -78,10 +127,11 @@ Execute na máquina local a partir do projeto. O teste em navegadores requer as 
 ```sh
 curl -I http://hugatto.dibre.fun/
 curl -fsSI https://hugatto.dibre.fun/
+curl -fsS https://hugatto.dibre.fun/api/scores
 node tools/verify.js
 BASE_URL=https://hugatto.dibre.fun npm run test:browser
 curl -fsS -o /dev/null -w 'Rubinho %{http_code}\n' https://rubinho.dibre.fun/
 curl -fsS -o /dev/null -w 'API %{http_code}\n' https://rubinho.dibre.fun/api/laps
 ```
 
-O primeiro endereço redireciona para HTTPS. O jogo, o Rubinho e a API devem responder com HTTP 200. No servidor, `docker inspect --format '{{.Name}} {{.State.StartedAt}} {{.RestartCount}}' beammp-caddy rubinho-rubinho-1` permite confirmar que a recarga preservou os containers existentes.
+O primeiro endereço redireciona para HTTPS. O jogo, o Rubinho e ambas as APIs devem responder com HTTP 200. Um placar vazio devolve `{"scores":[]}`. A verificação não grava pontuações e os testes com `BASE_URL` simulam os envios. No servidor, `docker inspect --format '{{.Name}} {{.State.StartedAt}} {{.RestartCount}}' beammp-caddy rubinho-rubinho-1` permite comparar os containers existentes antes e depois de atualizar o Hugatto.

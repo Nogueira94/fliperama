@@ -1,4 +1,5 @@
 import { RULES } from './game.js'
+import { panoramaFrame } from './scenes.js'
 
 const floor = RULES.floor
 const wrap = (x, period) => ((x % period) + period) % period
@@ -140,12 +141,14 @@ const cloudMap = [
   [0.25, 456, 214, 0], [0.79, 422, 240, 2],
 ]
 
-function sky(ctx, width, time, distance) {
+const daylight = ['#46bafa', '#76e1ff', '#b8f5f1', '#fff3b7']
+
+function sky(ctx, width, time, distance, colors = daylight) {
   const gradient = ctx.createLinearGradient(0, 0, 0, floor)
-  gradient.addColorStop(0, '#46bafa')
-  gradient.addColorStop(.52, '#76e1ff')
-  gradient.addColorStop(.86, '#b8f5f1')
-  gradient.addColorStop(1, '#fff3b7')
+  gradient.addColorStop(0, colors[0])
+  gradient.addColorStop(.52, colors[1])
+  gradient.addColorStop(.86, colors[2])
+  gradient.addColorStop(1, colors[3])
   ctx.fillStyle = gradient
   ctx.fillRect(0, 0, width + 1, floor + 1)
   const scale = Math.min(1.35, Math.max(.54, width / 1160))
@@ -185,17 +188,15 @@ function mirror(ctx, img, right, y, w, h) {
   ctx.restore()
 }
 
-export function landscape(ctx, rio, width, time, distance) {
-  sky(ctx, width, time, distance)
-  // Use alternating mirrors, so both sides meet at the same mountain.
-  const w = Math.max(850, Math.min(1750, width))
-  const h = Math.min(560, Math.max(410, w / 3))
-  const offset = wrap(distance * .12, w * 2)
-  const start = width < 850 ? -w * .07 : 0
-  for (let x = start - offset; x < width; x += 2 * w) {
-    ctx.drawImage(rio, Math.floor(x), floor - h + 1, w + 1, h)
-    mirror(ctx, rio, Math.ceil(x + w * 2), floor - h + 1, w + 1, h)
+export function landscape(ctx, image, scene, width, time, distance, travel) {
+  sky(ctx, width, time, distance, scene.sky)
+  const { x, w, h } = panoramaFrame(scene, width, travel)
+  // Fill the sides of ultrawide displays without stretching the main image.
+  for (let left = x - Math.ceil(Math.max(0, x) / (2 * w)) * 2 * w; left < width; left += 2 * w) {
+    ctx.drawImage(image, Math.floor(left), floor - h + 1, w + 1, h)
+    if (left + w < width) mirror(ctx, image, Math.ceil(left + 2 * w), floor - h + 1, w + 1, h)
   }
+  if (!scene.water) return
   // Sunlight on the water.
   for (let i = 0; i < 24; i++) {
     ctx.globalAlpha = .4 + .4 * Math.sin(i * 4 + time * 2)

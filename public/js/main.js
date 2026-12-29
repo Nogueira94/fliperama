@@ -1,14 +1,21 @@
-import { advance, flap, startGame } from './game.js'
+import { RULES, advance, flap, startGame } from './game.js'
 import { Renderer } from './renderer.js'
 import { Sound } from './sound.js'
 import { SKINS } from './skins.js'
+import { SCENES, sceneForLevel } from './scenes.js'
+import { MAX_NAME, playerName } from './score-rules.js'
+import { saveResult, setupLeaderboard } from './leaderboard.js'
 
 const get = id => document.getElementById(id)
 const canvas = get('game')
 const app = get('app')
 const gallery = get('gallery')
+const player = get('player')
 const sound = new Sound()
 const images = new Map()
+const backdrops = new Map()
+let activeName
+let noticeUntil = 0
 let screen = 'loading'
 let renderer
 let game = null
@@ -43,6 +50,7 @@ function updateSound() {
 
 function toggleSound() {
   sound.enabled = !sound.enabled
+  if (!sound.enabled) sound.stopHit()
   save('som', sound.enabled ? 'on' : 'off')
   updateSound()
   sound.play('switch')
@@ -110,6 +118,8 @@ function show(next) {
   screen = app.dataset.screen = next
   get('menu').hidden = next !== 'menu'
   get('hud').hidden = dialog
+  get('open-ranking').hidden = next !== 'menu'
+  get('level-badge').hidden = next !== 'playing'
   get('score').hidden = next !== 'playing'
   get('pause').hidden = next !== 'playing'
   get('overlay').hidden = !dialog
@@ -117,9 +127,12 @@ function show(next) {
     const paused = next === 'paused'
     const record = !paused && game.score > previousBest
     get('message').textContent = paused ? 'Pausa' : 'Fim de jogo'
-    get('reason').textContent = paused ? 'Passe entre as IAs para pontuar.'
+    const left = RULES.gatesPerLevel - game.score % RULES.gatesPerLevel
+    get('reason').textContent = paused ? `Mais ${left} ${left === 1 ? 'par' : 'pares'} para o nível ${game.level + 1}.`
       : game.hit === 'ground' ? 'Hugo caiu no chão!' : `${game.hit} bloqueou o caminho!`
     get('points').textContent = game.score
+    get('end-level').textContent = game.level
+    get('result-row').hidden = paused
     get('high').textContent = best
     get('best-label').textContent = record ? 'Novo recorde!' : 'Recorde'
     get('best-label').classList.toggle('new', record)
@@ -132,13 +145,38 @@ function show(next) {
   dirty = true
 }
 
+function announceLevel() {
+  const label = `Nível ${game.level}`
+  get('level').textContent = label
+  if (game.level > 1) animate(get('level-badge'), 'promoted')
+  const notice = get('level-up')
+  notice.textContent = `${label} · ${sceneForLevel(game.level).label}`
+  notice.hidden = false
+  noticeUntil = game.elapsed + 2
+}
+
 function start() {
+  if (screen === 'menu') {
+    const raw = player.value.trim()
+    const value = raw ? playerName(raw) : 'Visitante'
+    if (!value) {
+      get('name-error').hidden = false
+      player.setAttribute('aria-invalid', 'true')
+      player.focus()
+      return
+    }
+    activeName = value
+    player.value = raw ? value : ''
+    save('nome', player.value)
+  }
+  sound.stopHit()
   game = startGame()
   previousBest = best
   hitTime = 0
   renderer.reset()
   get('score').textContent = '0'
   show('playing')
+  announceLevel()
   lastFrame = performance.now()
   jumpEffect()
 }
@@ -169,8 +207,13 @@ function action() {
 }
 
 function update(dt, now) {
-  const score = game.score
+  const { score, level } = game
   advance(game, dt, renderer.behind, renderer.ahead)
+  if (level !== game.level) announceLevel()
+  if (noticeUntil && game.elapsed >= noticeUntil) {
+    get('level-up').hidden = true
+    noticeUntil = 0
+  }
   if (score !== game.score) {
     renderer.scoredAt = game.elapsed
     get('score').textContent = game.score
@@ -186,7 +229,13 @@ function update(dt, now) {
     hitTime = now
     sound.play('hit')
     show('impact')
+    saveResult(activeName, game.score)
   }
+}
+
+function draw(now) {
+  renderer.draw(game, images.get(SKINS[skin].id), animationTime, hitTime ? (now - hitTime) / 1000 : 0)
+  dirty = false
 }
 
 function frame(now) {
@@ -200,10 +249,7 @@ function frame(now) {
   if (screen === 'impact' && now - hitTime >= 340) show('over')
   const active = screen === 'playing' || screen === 'impact' || screen === 'menu'
   if (active) animationTime += Math.min(dt, .1)
-  if (active || dirty) {
-    renderer.draw(game, images.get(SKINS[skin].id), animationTime, hitTime ? (now - hitTime) / 1000 : 0)
-    dirty = false
-  }
+  if (active || dirty) draw(now)
   requestAnimationFrame(frame)
 }
 
@@ -216,6 +262,13 @@ function fullscreenAction() {
 }
 
 function controls() {
+  player.maxLength = MAX_NAME
+  player.value = playerName(read('nome')) || ''
+  get('name-error').textContent = `Use até ${MAX_NAME} caracteres. Comece com letra ou número e evite símbolos.`
+  player.oninput = () => {
+    get('name-error').hidden = true
+    player.removeAttribute('aria-invalid')
+  }
   get('previous').onclick = () => choose(-1)
   get('next').onclick = () => choose(1)
   get('play').onclick = action
@@ -223,6 +276,7 @@ function controls() {
   get('sound').onclick = toggleSound
   get('again').onclick = action
   get('home').onclick = () => {
+    sound.stopHit()
     game = null
     hitTime = 0
     show('menu')
@@ -248,7 +302,12 @@ function controls() {
     action()
   })
   document.addEventListener('keydown', event => {
-    if (gallery.open || event.altKey || event.ctrlKey || event.metaKey) return
+    if (gallery.open || get('ranking').open || event.altKey || event.ctrlKey || event.metaKey || event.isComposing) return
+    if (event.target === player) {
+      if (event.key === 'Enter' && !event.repeat) action()
+      if (event.key === 'Escape') player.blur()
+      return
+    }
     if (event.code === 'Space' || event.key === ' ') {
       if (event.target instanceof HTMLButtonElement && event.target.matches(':focus-visible')) return
       event.preventDefault()
@@ -280,11 +339,23 @@ function controls() {
   })
   new ResizeObserver(() => {
     renderer.resize()
-    dirty = true
+    // Resizing clears the canvas. Redraw before the browser paints, even
+    // when paused or rotating the phone between two animation frames.
+    draw(performance.now())
   }).observe(canvas)
 }
 
 async function init() {
+  // Extra panoramas load independently. A missing scene never blocks play.
+  for (const scene of SCENES) {
+    const image = new Image()
+    if (scene !== SCENES[0]) image.fetchPriority = 'low'
+    image.src = `assets/scenes/${scene.id}.webp`
+    image.decode().then(() => {
+      backdrops.set(scene, image)
+      dirty = true
+    }).catch(() => { /* Keep the original Rio panorama as a fallback. */ })
+  }
   await Promise.all(['rio', ...SKINS.map(s => s.id)].map(async id => {
     const image = new Image()
     image.src = `assets/${id}.${id === 'rio' ? 'png' : 'webp'}`
@@ -292,9 +363,10 @@ async function init() {
     images.set(id, image)
   }))
   await document.fonts.ready
-  renderer = new Renderer(canvas, images.get('rio'))
+  renderer = new Renderer(canvas, images.get('rio'), backdrops)
   get('best').textContent = best
   setupGallery()
+  setupLeaderboard()
   choose(0)
   updateSound()
   controls()

@@ -1,15 +1,15 @@
 import { RULES, tilt } from './game.js'
 import { landscape, groundLine, sparkle } from './landscape.js'
+import { sceneForLevel } from './scenes.js'
 import { tower } from './robots.js'
 
 function showcase(ctx, width, time) {
   const size = Math.min(1.48, width / 766)
-  if (width > 650) {
+  if (width > 800) {
     tower(ctx, 'Claude', width * .152, 440, false, time, size)
     tower(ctx, 'Gemini', width * .848, 386, false, time, size)
   }
-  const short = width > 1000 && ctx.canvas.clientHeight < 561
-  const y = short ? 288 : 308
+  const y = 285
   const s = Math.min(width / 510, 1)
   for (const [dx, dy, p] of [[-108, -53, 3.8], [91, -42, 3], [117, 48, 4], [-81, 50, 2.8]]) {
     const x = width / 2 + dx * s
@@ -28,9 +28,10 @@ function hugo(ctx, sprite, x, y, angle, size) {
 }
 
 export class Renderer {
-  constructor(canvas, rio) {
+  constructor(canvas, rio, scenes) {
     this.canvas = canvas
     this.rio = rio
+    this.scenes = scenes
     this.ctx = canvas.getContext('2d', { alpha: false })
     this.motion = window.matchMedia('(prefers-reduced-motion: reduce)')
     this.resize()
@@ -62,7 +63,10 @@ export class Renderer {
     const reduced = this.motion.matches
     const time = reduced ? 0 : now
     const scroll = game?.distance ?? 0
-    landscape(ctx, this.rio, width, time, scroll)
+    const scene = sceneForLevel(game?.level ?? 1)
+    const backdrop = game && this.scenes.get(scene)
+    landscape(ctx, backdrop || this.rio, backdrop ? scene : sceneForLevel(1),
+      width, time, scroll, game && !reduced ? scroll - game.levelStart : 0)
     if (!game) {
       showcase(ctx, width, time)
       groundLine(ctx, width, 0)

@@ -10,6 +10,7 @@
   <link rel="apple-touch-icon" href="assets/icon.png">
   <link rel="preload" as="font" type="font/woff2" href="assets/fonts/jersey-10.woff2" crossorigin>
   <link rel="preload" as="image" href="assets/rio.png">
+  <link rel="preload" as="image" href="assets/scenes/rio.webp">
   <link rel="stylesheet" href="style.css">
   <script type="module" src="js/main.js"></script>
 </head>
@@ -54,6 +55,26 @@
       <symbol id="replay" viewBox="0 0 18 18">
         <path d="M6 1h7v1h2v2h2v3h1v5h-1v2h-2v2h-2v1H5v-1H3v-2H2v-2h4v1h6v-1h1v-2h1V7h-1V6h-1V5H7v1h1v1h2v2H0V0h2v2h1v1h1V2h2z"/>
       </symbol>
+      <symbol id="podium" viewBox="0 0 20 18">
+        <path d="M6 4h8v6h6v8H0V7h6z"/>
+        <path fill="#8adeff" d="M2 9h4v7H2z"/>
+        <path fill="#fff9dc" d="M8 6h4v10H8z"/>
+        <path fill="#ff803b" d="M14 12h4v4h-4z"/>
+        <path d="M9 0h2v1h2v2H7V1h2z"/>
+      </symbol>
+      <symbol id="flag" viewBox="0 0 18 18">
+        <path d="M1 0h3v1h6v2h7v10h-8v-2H4v7H1z"/>
+        <path fill="#ff6137" d="M4 3h5v6H4zm7 2h4v6h-4z"/>
+        <path fill="#ffcd43" d="M4 3h5v2H4zm7 2h4v2h-4z"/>
+      </symbol>
+      <symbol id="person" viewBox="0 0 16 16">
+        <path d="M6 0h4v1h2v2h1v4h-2v2h2v1h2v2h1v4H0v-4h1v-2h2V9h2V7H3V3h1V1h2z"/>
+        <path fill="#ffbd6b" d="M6 2h4v1h1v3h-1v1H6V6H5V3h1z"/>
+        <path fill="#4ab4ff" d="M4 10h2v1h4v-1h2v1h1v1h1v2H2v-2h1v-1h1z"/>
+      </symbol>
+      <symbol id="cross" viewBox="0 0 14 14">
+        <path d="M1 3V1h2l4 4 4-4h2v2L9 7l4 4v2h-2L7 9l-4 4H1v-2l4-4Z"/>
+      </symbol>
     </defs>
   </svg>
 
@@ -61,10 +82,19 @@
     <canvas id="game" aria-label="Hugatto. Passe pelo espaço entre as IAs sem tocar nas torres ou no chão.">Seu navegador precisa oferecer suporte a Canvas.</canvas>
     <div id="loading" role="status">Preparando o voo…</div>
     <div id="hud" hidden>
-      <div class="plate record">
-        <svg aria-hidden="true"><use href="#cup"/></svg>
-        <span class="record-label">Recorde</span>
-        <span id="best">0</span>
+      <div class="stats">
+        <div class="plate record" title="Recorde neste dispositivo">
+          <svg aria-hidden="true"><use href="#cup"/></svg>
+          <span class="record-label">Recorde</span>
+          <span id="best">0</span>
+        </div>
+        <button id="open-ranking" class="plate record gold" aria-haspopup="dialog">
+          <svg aria-hidden="true"><use href="#podium"/></svg>Ranking
+        </button>
+        <div id="level-badge" class="plate record" hidden>
+          <svg aria-hidden="true"><use href="#flag"/></svg>
+          <span id="level">Nível 1</span>
+        </div>
       </div>
       <output id="score" aria-label="Pontos" hidden>0</output>
       <div class="actions">
@@ -79,6 +109,7 @@
         </button>
       </div>
     </div>
+    <div id="level-up" role="status" hidden></div>
 
     <section id="menu" aria-label="Início" hidden>
       <h1><img id="logo" src="assets/hugatto.svg" alt="Hugatto" draggable="false"></h1>
@@ -101,6 +132,14 @@
         <span id="selection" class="sr-only" aria-live="polite"></span>
       </div>
       <div class="launch">
+        <label class="plate name-field" for="player">
+          <svg aria-hidden="true"><use href="#person"/></svg>
+          <span class="sr-only">Seu nome no ranking</span>
+          <input id="player" type="text" placeholder="Seu nome no ranking" autocomplete="nickname"
+            enterkeyhint="go" autocapitalize="words" spellcheck="false" aria-describedby="name-help name-error">
+        </label>
+        <span id="name-help" class="sr-only">Se deixar em branco, você joga como Visitante.</span>
+        <p id="name-error" role="alert" hidden></p>
         <button id="play" class="plate primary">
           <svg aria-hidden="true"><use href="#play-icon"/></svg>Jogar
         </button>
@@ -114,8 +153,8 @@
     <dialog id="gallery" aria-labelledby="gallery-title">
       <div class="plate panel">
         <h2 id="gallery-title">Escolha o Hugo</h2>
-        <button class="plate icon" id="close" aria-label="Fechar">
-          <svg viewBox="0 0 14 14" aria-hidden="true"><path d="M1 3V1h2l4 4 4-4h2v2L9 7l4 4v2h-2L7 9l-4 4H1v-2l4-4Z"/></svg>
+        <button class="plate icon close" id="close" aria-label="Fechar">
+          <svg aria-hidden="true"><use href="#cross"/></svg>
         </button>
         <div id="skins">
           <button id="random">
@@ -133,13 +172,38 @@
       </div>
     </dialog>
 
+    <dialog id="ranking" aria-labelledby="ranking-title">
+      <div class="plate panel">
+        <h2 id="ranking-title">Ranking</h2>
+        <button class="plate icon close" id="close-ranking" aria-label="Fechar ranking">
+          <svg aria-hidden="true"><use href="#cross"/></svg>
+        </button>
+        <p class="subtitle">As 10 melhores partidas</p>
+        <p id="ranking-status" role="status"></p>
+        <ol id="standings" aria-label="Pontuações" hidden></ol>
+        <button id="refresh" class="plate">
+          <svg aria-hidden="true"><use href="#replay"/></svg>Atualizar
+        </button>
+      </div>
+    </dialog>
+
     <section id="overlay" aria-labelledby="message" role="dialog" aria-modal="true" hidden>
       <div class="plate panel">
         <h2 id="message">Fim de jogo</h2>
         <p id="reason"></p>
         <div class="summary">
           <div>Pontos<strong id="points">0</strong></div>
+          <div>Nível<strong id="end-level">1</strong></div>
           <div><span id="best-label">Recorde</span><strong id="high">0</strong></div>
+        </div>
+        <div id="result-row" hidden>
+          <div>
+            <p id="save-status" role="status"></p>
+            <button id="retry" hidden>Tentar enviar de novo</button>
+          </div>
+          <button id="over-ranking" class="plate gold" aria-haspopup="dialog">
+            <svg aria-hidden="true"><use href="#podium"/></svg>Ranking
+          </button>
         </div>
         <div class="choices">
           <button id="home" class="plate icon" aria-label="Voltar ao início" title="Voltar ao início">
