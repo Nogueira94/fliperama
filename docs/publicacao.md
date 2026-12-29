@@ -16,6 +16,44 @@ Use uma instância por volume. O Rubinho e os outros serviços atrás do Caddy t
 
 Antes de publicar, obtenha confirmação. Siga a [ordem de ativação do Piruckle](../games/piruckle/README.md#ativação-em-produção) para conferir o DNS, preparar o segundo volume e importar um backup novo depois de validar a coleta.
 
+## Ensaio local isolado
+
+Use um contexto Docker **local**. Confira com `docker context show`. O Compose da raiz define [nomes explícitos para os volumes](https://docs.docker.com/reference/compose-file/volumes/#name). Mudar só o projeto com `-p` ainda permite abrir `hugatto_scores` e `piruckle_data`. Use nomes exclusivos e portas livres por ensaio. A [configuração do shell tem precedência](https://docs.docker.com/compose/how-tos/environment-variables/variable-interpolation/) sobre `--env-file`.
+
+Este exemplo em Bash, na raiz, valida as duas combinações de arquivos e sobe apenas o servidor compartilhado. O Docker escolhe uma porta livre em `127.0.0.1`. O teste da Tabelinha cobre o caminho local e a raiz do domínio via `Host`, sem consultar DNS. Adapte os testes ao jogo novo.
+
+```bash
+(
+  set -euo pipefail
+  projeto="ensaio-$(node -p "require('node:crypto').randomUUID()")"
+  export FLIPERAMA_DATA_VOLUME="${projeto}_scores" PIRUCKLE_DATA_VOLUME="${projeto}_piruckle"
+  export FLIPERAMA_PORT=0 PIRUCKLE_PORT=0
+  export TELEGRAM_BOT_TOKEN= TELEGRAM_WEBHOOK_SECRET= TELEGRAM_REMOTE_GAMES=
+  export PIRUCKLE_INTERNAL_SECRET= PIRUCKLE_SOURCE_USER_ID= PIRUCKLE_SOURCE_CHAT_ID=
+  compose_ensaio() {
+    docker compose --env-file .env.example -p "$projeto" -f compose.yaml -f compose.override.yaml "$@"
+  }
+  compose_ensaio config --quiet
+  docker compose --env-file .env.example -f compose.yaml -f compose.prod.yaml config --quiet
+  limpar_ensaio() {
+    compose_ensaio down --rmi local
+    docker volume rm "$FLIPERAMA_DATA_VOLUME"
+  }
+  trap limpar_ensaio EXIT
+  compose_ensaio up -d --build --wait fliperama
+  base="http://$(compose_ensaio port fliperama 8080)"
+  curl -fsS "$base/healthz"
+  curl -fsS "$base/games/frisbee/" | grep -F '<title>Tabelinha'
+  curl -fsS -H 'Host: tabelinha.dibre.fun' "$base/" | grep -F '<title>Tabelinha'
+  curl -fsS -H 'Host: tabelinha.dibre.fun' "$base/js/main.js" > /dev/null
+  curl -fsS -H 'Host: tabelinha.dibre.fun' "$base/mensagens.json" > /dev/null
+)
+```
+
+O bloco de limpeza vale **só para esse projeto descartável**. Antes de adaptar o exemplo a outro serviço, isole também os novos volumes, portas, imagens com nome fixo e segredos. Para o [Vestiário](../games/vestiario/docs/publicacao.md), os arquivos Compose ficam em `games/vestiario/`, a imagem se chama `vestiario` e o volume usa `VESTIARIO_DATA_VOLUME`. A porta local padrão `8182` coincide com a do Piruckle. Use `VESTIARIO_PORT` ou `PIRUCKLE_PORT` para separá-las.
+
+O [config --quiet](https://docs.docker.com/reference/cli/docker/compose/config/) valida o modelo sem imprimir credenciais. A variante de produção requer rede e volumes externos. Reserve o `up` com `compose.prod.yaml` para uma publicação autorizada.
+
 ## Preparar a versão
 
 Na sua máquina, a partir de uma versão registrada no Git, envie os arquivos de implantação por SSH. Use Linux ou WSL e substitua o destino pelo servidor.

@@ -11,13 +11,7 @@ O jogo já está cadastrado com o nome curto `vestiario`, e o link dele é [t.me
 3. Foto: a [capa de 640 × 360](vestiario-telegram.png).
 4. GIF: a [gameplay de 6 segundos](vestiario-telegram.gif). Se o seu Telegram mandar o GIF como arquivo, envie o [MP4 sem som](vestiario-telegram.mp4), que é a mesma cena.
 5. Nome curto: exatamente `vestiario`. O bot usa esse nome para achar o jogo.
-6. Envie `/setcommands` e mande a lista completa, porque ela substitui a anterior:
-
-```text
-hugatto - Jogar Hugatto
-vestiario - Jogar Um Dia no Vestiário
-piruckle - Jogar Piruckle
-```
+6. Com autorização, use `/setcommands` com a [lista completa do Fliperama](../../../docs/telegram.md#comandos). Preserve também as entradas adicionais do menu ativo, pois o envio substitui a lista anterior.
 
 ## Do comando ao ranking
 

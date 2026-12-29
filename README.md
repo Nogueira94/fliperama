@@ -11,6 +11,12 @@ O [@fliperamagamesbot](https://t.me/fliperamagamesbot) reúne jogos e Mini Apps 
 
 Em grupos, envie o comando com o nome do bot, como `/piruckle@fliperamagamesbot`, e toque em **Jogar**. O Hugatto compartilha o placar entre web e Telegram. O Piruckle tem um desafio e um ranking por dia.
 
+## Criar um jogo
+
+Copie o [prompt para criar um jogo no Fliperama](docs/prompt-novo-jogo.md) e preencha só **Ideia do jogo**. Se estiver trabalhando neste repositório, também pode citar o arquivo e descrever a partida na própria mensagem.
+
+> Use `docs/prompt-novo-jogo.md` para criar **Vaga-lume**. Vejo cinco lanternas piscarem em sequência. Toco nelas na mesma ordem e cada acerto reacende uma lanterna. A cada rodada a sequência ganha um passo. Se eu errar, vejo quantas rodadas completei e posso tentar de novo.
+
 ## Executar localmente
 
 Use Node.js 20.10 ou superior e npm.
@@ -22,7 +28,7 @@ npm start
 
 Abra [Hugatto no servidor local](http://127.0.0.1:4173/games/hugatto/). O servidor escuta em `127.0.0.1:4173` por padrão. Use `HOST` e `PORT` para configurar a escuta e `FLIPERAMA_DATA_DIR` para mudar o diretório de dados, cujo padrão é `data/`. O jogo web pode rodar sem credenciais do Telegram. Para configurar o bot, siga o [guia do Telegram](docs/telegram.md).
 
-Com Docker, o serviço local usa a porta 8181. Defina `FLIPERAMA_PORT` para mudar a porta e `FLIPERAMA_DATA_VOLUME` para escolher outro volume. O padrão reutiliza `hugatto_scores`, o volume do deploy anterior.
+Com Docker, o serviço local usa a porta 8181. Defina `FLIPERAMA_PORT` para mudar a porta e `FLIPERAMA_DATA_VOLUME` para escolher outro volume. O padrão reutiliza `hugatto_scores`, o volume do deploy anterior. Para testar sem tocar nos dados existentes, siga o [ensaio local isolado](docs/publicacao.md#ensaio-local-isolado).
 
 ```sh
 docker compose up -d --build --wait
