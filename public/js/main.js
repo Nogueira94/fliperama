@@ -387,24 +387,27 @@ async function init() {
     get('telegram-name').textContent = name
     get('telegram-player').hidden = false
   }
-  // Extra panoramas load independently. A missing scene never blocks play.
-  for (const scene of SCENES) {
+  const menuSceneIndex = Math.floor(Math.random() * SCENES.length)
+  const menuScene = SCENES[menuSceneIndex]
+  // Wait for the menu panorama while the other scenes load independently.
+  const sceneLoads = SCENES.map(scene => {
     const image = new Image()
-    if (scene !== SCENES[0]) image.fetchPriority = 'low'
+    if (scene === menuScene) image.fetchPriority = 'high'
+    else if (scene !== SCENES[0]) image.fetchPriority = 'low'
     image.src = `assets/scenes/${scene.id}.webp`
-    image.decode().then(() => {
+    return image.decode().then(() => {
       backdrops.set(scene, image)
       dirty = true
     }).catch(() => { /* Keep the original Rio panorama as a fallback. */ })
-  }
+  })
   await Promise.all(['rio', ...SKINS.map(s => s.id)].map(async id => {
     const image = new Image()
     image.src = `assets/${id}.${id === 'rio' ? 'png' : 'webp'}`
     await image.decode()
     images.set(id, image)
   }))
-  await document.fonts.ready
-  renderer = new Renderer(canvas, images.get('rio'), backdrops)
+  await Promise.all([document.fonts.ready, sceneLoads[menuSceneIndex]])
+  renderer = new Renderer(canvas, images.get('rio'), backdrops, menuScene)
   get('best').textContent = best
   setupGallery()
   setupLeaderboard()

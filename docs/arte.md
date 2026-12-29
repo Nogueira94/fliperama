@@ -32,7 +32,7 @@ O ícone de aba é [icon.png](../public/assets/icon.png). Se quiser que acompanh
 
 ## Cenários
 
-Os sete panoramas ficam em [public/assets/scenes/](../public/assets/scenes/). Os nomes dos arquivos seguem os dos PNGs de origem. O panorama `scenes/itau.webp` e o traje `itau.webp` são arquivos diferentes. O Rio do menu, [public/assets/rio.png](../public/assets/rio.png), tem 600 × 200 pixels e também serve de reserva se um cenário falhar. Foi criado para o jogo com este [prompt](prompt-rio.txt).
+Os sete panoramas ficam em [public/assets/scenes/](../public/assets/scenes/). A tela inicial sorteia um deles a cada carregamento da página. Os nomes dos arquivos seguem os dos PNGs de origem. O panorama `scenes/itau.webp` e o traje `itau.webp` são arquivos diferentes. Se um cenário falhar, o jogo usa o Rio original de 600 × 200 pixels. [Imagem original](../public/assets/rio.png) · [Prompt](prompt-rio.txt)
 
 Cada cenário de voo usa uma imagem WebP de 864 × 288 pixels com transparência no céu. Para converter outro panorama de 3456 × 1152 com FFmpeg, use o comando abaixo.
 

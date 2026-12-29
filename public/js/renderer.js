@@ -28,10 +28,11 @@ function hugo(ctx, sprite, x, y, angle, size) {
 }
 
 export class Renderer {
-  constructor(canvas, rio, scenes) {
+  constructor(canvas, rio, scenes, menuScene) {
     this.canvas = canvas
     this.rio = rio
     this.scenes = scenes
+    this.menuScene = menuScene
     this.ctx = canvas.getContext('2d', { alpha: false })
     this.motion = window.matchMedia('(prefers-reduced-motion: reduce)')
     this.resize()
@@ -63,8 +64,8 @@ export class Renderer {
     const reduced = this.motion.matches
     const time = reduced ? 0 : now
     const scroll = game?.distance ?? 0
-    const scene = sceneForLevel(game?.level ?? 1)
-    const backdrop = game && this.scenes.get(scene)
+    const scene = game ? sceneForLevel(game.level) : this.menuScene
+    const backdrop = this.scenes.get(scene)
     landscape(ctx, backdrop || this.rio, backdrop ? scene : sceneForLevel(1),
       width, time, scroll, game && !reduced ? scroll - game.levelStart : 0)
     if (!game) {

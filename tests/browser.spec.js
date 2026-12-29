@@ -57,6 +57,35 @@ test('início, todos os trajes e as preferências salvas', async ({ page }) => {
   await expect(page.locator('#outfit-name')).toHaveText(SKINS[0].label)
 })
 
+test('a tela inicial sorteia um cenário a cada carregamento e mantém a escolha ao voltar', async ({ page }) => {
+  await page.addInitScript(() => {
+    Math.random = () => Number(sessionStorage.getItem('menu-random'))
+    window.menuBackdrops = []
+    const draw = CanvasRenderingContext2D.prototype.drawImage
+    CanvasRenderingContext2D.prototype.drawImage = function (image, ...args) {
+      if (this.canvas.id === 'game' && document.getElementById('app').dataset.screen === 'menu' && image.src) {
+        const name = image.src.split('/').pop()
+        if (window.menuBackdrops.at(-1) !== name) window.menuBackdrops.push(name)
+      }
+      return draw.call(this, image, ...args)
+    }
+  })
+  for (const [random, expected] of [[0, 'rio.webp'], [.99, 'podcast.webp']]) {
+    await page.evaluate(value => sessionStorage.setItem('menu-random', value), random)
+    await page.reload()
+    await state(page, 'menu')
+    await tick(page, 100)
+    expect(await page.evaluate(() => window.menuBackdrops)).toEqual([expected])
+  }
+  await page.locator('#play').click()
+  await expect(page.locator('#level-badge')).toHaveAttribute('title', 'Rio de Janeiro')
+  await page.locator('#pause').click()
+  await page.locator('#home').click()
+  await state(page, 'menu')
+  await tick(page, 100)
+  expect(await page.evaluate(() => window.menuBackdrops)).toEqual(['podcast.webp'])
+})
+
 test('galeria permite escolher o Marista, fechar e decolar pelo teclado', async ({ page }) => {
   await page.locator('#wardrobe').click()
   await expect(page.locator('#gallery')).toBeVisible()
