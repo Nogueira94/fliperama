@@ -46,10 +46,10 @@ export function telegramStore(directory, bot, now = Date.now) {
     }
     return db
   }
-  function issue(kind, id, name, ttl) {
+  function issue(scope, kind, id, name, ttl) {
     const value = token()
     open().run('INSERT INTO tickets(hash, bot, kind, user_id, name, expires) VALUES (?, ?, ?, ?, ?, ?)',
-      [digest(value), bot, kind, id, name, now() + ttl])
+      [digest(value), scope, kind, id, name, now() + ttl])
     return value
   }
   return {
@@ -60,20 +60,26 @@ export function telegramStore(directory, bot, now = Date.now) {
       return open().run('INSERT INTO updates(bot, id, expires) VALUES (?, ?, ?) ON CONFLICT DO NOTHING',
         [bot, updateId, now() + UPDATE_MS]).changes === 1
     },
-    launch(id, name) {
-      return issue('code', id, name, CODE_MS)
-    },
-    exchange(code) {
-      if (!valid(code)) return
-      const row = open().get(`DELETE FROM tickets WHERE hash = ? AND bot = ? AND kind = 'code'
-        AND expires > ? RETURNING user_id, name`, [digest(code), bot, now()])
-      if (!row) return
-      return { cookie: issue('session', row.user_id, row.name, SESSION_SECONDS * 1000), name: row.name }
-    },
-    session(cookie) {
-      if (!valid(cookie)) return
-      return open().get(`SELECT name FROM tickets WHERE hash = ? AND bot = ? AND kind = 'session'
-        AND expires > ?`, [digest(cookie), bot, now()])
+    sessions(gameId) {
+      // The unscoped key preserves tickets issued before the game registry.
+      const scope = gameId ? `${bot}:${gameId}` : bot
+      return {
+        launch(id, name) {
+          return issue(scope, 'code', id, name, CODE_MS)
+        },
+        exchange(code) {
+          if (!valid(code)) return
+          const row = open().get(`DELETE FROM tickets WHERE hash = ? AND bot = ? AND kind = 'code'
+            AND expires > ? RETURNING user_id, name`, [digest(code), scope, now()])
+          if (!row) return
+          return { cookie: issue(scope, 'session', row.user_id, row.name, SESSION_SECONDS * 1000), name: row.name }
+        },
+        session(cookie) {
+          if (!valid(cookie)) return
+          return open().get(`SELECT name FROM tickets WHERE hash = ? AND bot = ? AND kind = 'session'
+            AND expires > ?`, [digest(cookie), scope, now()])
+        },
+      }
     },
   }
 }

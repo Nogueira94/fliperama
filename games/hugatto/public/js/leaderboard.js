@@ -1,6 +1,6 @@
 import { playerName, validScore, TOP } from './score-rules.js'
 import { skinById } from './skins.js'
-import { reopen, viaTelegram } from './telegram.js'
+import { api, reopen, viaTelegram } from './telegram.js'
 
 const get = id => document.getElementById(id)
 const dialog = get('ranking')
@@ -17,7 +17,7 @@ async function request(entry) {
   const timeout = setTimeout(() => controller.abort(), 5000)
   try {
     const authenticated = viaTelegram && !!entry
-    const response = await fetch(authenticated ? '/api/telegram/scores' : '/api/scores', {
+    const response = await fetch(new URL(authenticated ? 'telegram/scores' : 'scores', api), {
       signal: controller.signal,
       method: entry ? 'POST' : 'GET',
       headers: entry ? { 'Content-Type': 'application/json' } : {},

@@ -4,8 +4,10 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
-import { createHugattoServer } from '../tools/server.js'
-import { telegramConfig, telegramName } from '../tools/telegram.js'
+import { createFliperamaServer } from '../../../server/server.js'
+import { games } from '../../../server/games.js'
+import { telegramConfig } from '../../../server/telegram.js'
+import { telegramName } from '../telegram.js'
 import { MAX_NAME, playerName } from '../public/js/score-rules.js'
 
 const config = {
@@ -26,7 +28,7 @@ const callback = (user = person) => ({
 })
 const message = (text, type = 'private') => ({ chat: { id: type === 'private' ? 22 : -93, type }, text })
 
-async function fixture(t, env = config) {
+async function fixture(t, env = config, registry = games) {
   const directory = await mkdtemp(join(tmpdir(), 'hugatto-telegram-'))
   const calls = []
   let time = Date.now()
@@ -51,7 +53,7 @@ async function fixture(t, env = config) {
   })
   async function start() {
     await stop()
-    server = createHugattoServer({ ...env, HUGATTO_DATA_DIR: directory }, { send, now: () => time })
+    server = createFliperamaServer({ ...env, HUGATTO_DATA_DIR: directory }, { send, now: () => time, registry })
     server.listen(0, '127.0.0.1')
     await once(server, 'listening')
     base = `http://127.0.0.1:${server.address().port}`
@@ -70,7 +72,7 @@ async function fixture(t, env = config) {
     const { method, params } = calls.at(-1)
     assert.equal(method, 'answerCallbackQuery')
     assert.deepEqual(params, { callback_query_id: 'query-1', cache_time: 0, url: params.url })
-    assert.match(params.url, /^https:\/\/jogar\.example\.org\/telegram#code=[\w-]{43}$/)
+    assert.match(params.url, /^https:\/\/jogar\.example\.org\/games\/hugatto\/telegram#code=[\w-]{43}$/)
     return params.url.split('#code=')[1]
   }
   const client = { start, calls, directory, request, update, launch, advance(ms) { time += ms } }
@@ -145,7 +147,7 @@ test('erros de lançamento respondem no próprio callback e nunca devolvem a URL
     assert.equal((await update({ callback_query: query })).status, 200)
     const { method, params } = calls.at(-1)
     assert.equal(method, 'answerCallbackQuery')
-    assert.match(params.text, /\/hugatto/)
+    assert.match(params.text, query.game_short_name === callback().game_short_name ? /\/hugatto/ : /Fliperama/)
     assert.deepEqual(params, { callback_query_id: query.id, cache_time: 0, show_alert: true, text: params.text })
   }
   client.failure = () => {
@@ -248,4 +250,46 @@ test('nome do Telegram usa NFC, espaços, alfabetos diversos e fallback sem part
     assert.equal(playerName(name), expected)
     assert.equal(name, expected)
   }
+})
+
+test('um webhook distingue comandos de jogos e Mini Apps, e callbacks usam o nome curto', async t => {
+  const secondGame = {
+    id: 'corrida',
+    create: () => ({ telegram: {
+      command: 'corrida',
+      gameShortName: 'corrida_teste',
+      launch: from => `https://outro.example.org/games/corrida/#player=${from.id}`,
+    } }),
+  }
+  const miniApp = {
+    id: 'catalogo',
+    create: () => ({ telegram: {
+      command: 'catalogo',
+      title: 'Catálogo',
+      miniAppUrl: 'https://t.me/HugattoTestBot/catalogo',
+    } }),
+  }
+  const { calls, update, launch, request } = await fixture(t, config, [...games, secondGame, miniApp])
+  await update({ message: message('/hugatto') })
+  await update({ message: message('/corrida@HugattoTestBot', 'group') })
+  await update({ message: message('/catalogo', 'group') })
+  await update({ callback_query: { ...callback(), game_short_name: 'corrida_teste' } })
+  assert.deepEqual(calls.map(call => call.method), ['sendGame', 'sendGame', 'sendMessage', 'answerCallbackQuery'])
+  assert.equal(calls[0].params.game_short_name, 'voo_teste')
+  assert.equal(calls[1].params.game_short_name, 'corrida_teste')
+  assert.deepEqual(calls[2].params, {
+    chat_id: -93,
+    text: 'Catálogo',
+    reply_markup: { inline_keyboard: [[{ text: 'Abrir', url: 'https://t.me/HugattoTestBot/catalogo' }]] },
+  })
+  assert.equal(calls[3].params.url, 'https://outro.example.org/games/corrida/#player=' + person.id)
+  const mountedSession = '/games/hugatto' + session
+  const result = await request(mountedSession, { code: await launch() })
+  assert.equal(result.status, 200)
+  assert.match(result.headers.get('set-cookie'), /Path=\/games\/hugatto\/api\/telegram;/)
+  const Cookie = result.headers.get('set-cookie').split(';')[0]
+  assert.equal((await request('/games/hugatto' + scores, { score: 1, run: 'c'.repeat(32) }, { Cookie })).status, 201)
+  const legacy = await (await request('/api/scores')).json()
+  assert.deepEqual(await (await request('/games/hugatto/api/scores')).json(), legacy)
+  assert.equal(legacy.scores[0].name, "João D'Ávila")
 })

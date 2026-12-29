@@ -2,12 +2,12 @@ import assert from 'node:assert/strict'
 import { readdir, readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { join, relative, sep } from 'node:path'
-import { playerName, validScore, TOP } from '../public/js/score-rules.js'
-import { skinById } from '../public/js/skins.js'
+import { playerName, validScore, TOP } from './public/js/score-rules.js'
+import { skinById } from './public/js/skins.js'
 
-const site = new URL(process.argv[2] ?? 'https://hugatto.dibre.fun/')
+const site = new URL('/games/hugatto/', process.argv[2] ?? 'https://hugatto.dibre.fun')
 const options = () => ({ signal: AbortSignal.timeout(10000), redirect: 'error' })
-const root = fileURLToPath(new URL('../public/', import.meta.url))
+const root = fileURLToPath(new URL('./public/', import.meta.url))
 
 async function* files(dir) {
   for (const entry of await readdir(dir, { withFileTypes: true })) {
@@ -40,10 +40,13 @@ assert.equal(launch.status, 200, 'Entrada do Telegram')
 assert.match(launch.headers.get('cache-control') || '', /no-store/)
 assert.match(launch.headers.get('content-security-policy') || '', /frame-ancestors 'none'/)
 assert.ok((await readFile(join(root, 'index.html'))).equals(Buffer.from(await launch.arrayBuffer())))
-for (const name of ['Dockerfile', 'compose.yaml', 'README.md', 'tools/server.js', 'tools/telegram.js', '.env',
+for (const name of ['Dockerfile', 'compose.yaml', 'README.md', 'server/server.js', 'server/telegram.js',
+  'games/hugatto/public/index.html', 'games/hugatto/telegram.js', '.env',
   'data/scores.sqlite', 'scores.sqlite', 'data/telegram.sqlite', 'telegram.sqlite', 'package.json']) {
-  const response = await fetch(new URL(name, site), { ...options(), method: 'HEAD' })
-  assert.equal(response.status, 404, name)
+  for (const base of [site, site.origin]) {
+    const response = await fetch(new URL(name, base), { ...options(), method: 'HEAD' })
+    assert.equal(response.status, 404, name)
+  }
 }
 const response = await fetch(new URL('api/scores', site), options())
 assert.equal(response.status, 200, 'API do placar')

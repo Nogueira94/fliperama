@@ -1,83 +1,95 @@
-# Publicação no servidor do Rubinho
+# Publicar o Fliperama
 
-Acesse [hugatto.dibre.fun](https://hugatto.dibre.fun/). O projeto em `/opt/stacks/hugatto` usa um único container para o jogo e o placar compartilhado. O servidor Node.js 24 roda como usuário `node`, com raiz somente leitura, temporários em memória e um volume de dados. A verificação de saúde acessa `/` e `/api/scores` dentro do container.
+O serviço `fliperama` serve todos os jogos e o webhook na mesma instância Node.js. O [Dockerfile](../Dockerfile) instala as dependências de produção e copia os módulos de [server/](../server/) e [games/](../games/). O container roda como usuário `node`, com raiz somente leitura e um volume gravável em `/data`.
 
-| Componente | Configuração de produção |
+| Componente | Configuração |
 | --- | --- |
-| Projeto e serviço Compose | `hugatto`, com nome de container gerado pelo Compose |
-| Arquivos | [compose.yaml](../compose.yaml) e [compose.prod.yaml](../compose.prod.yaml) |
-| Rede | `beammp-manager_default`, externa. Use `PROXY_NETWORK` para mudar a rede. |
-| Destino interno do Caddy | `hugatto:8080` |
-| Banco do Hugatto | SQLite em `/data/scores.sqlite`, volume Docker `hugatto_scores` |
-| Proxy existente | `beammp-caddy`, com portas públicas 80 e 443 |
-| Configuração do proxy | `/opt/stacks/beammp-manager/caddy/Caddyfile`, montado em `/etc/caddy/Caddyfile` |
-| Rubinho | `rubinho:8080` em outro container, com projeto, diretório e volume próprios |
+| Diretório recomendado no servidor | `/opt/stacks/fliperama` |
+| Compose | [compose.yaml](../compose.yaml) e [compose.prod.yaml](../compose.prod.yaml) |
+| Rede externa do proxy | `beammp-manager_default`, configurável por `PROXY_NETWORK` |
+| Destino interno do Caddy | `fliperama:8080`, com alias `hugatto:8080` para a instalação anterior |
+| Saúde do servidor | `GET /healthz` |
+| Volume externo | `hugatto_scores` por padrão, configurável por `FLIPERAMA_DATA_VOLUME` |
+| Domínio em uso | `hugatto.dibre.fun` |
 
-O [Dockerfile](../Dockerfile) instala a dependência de produção `node-sqlite3-wasm` com `npm ci`. O servidor expõe `public/`, o placar e a [integração opcional com o Telegram](telegram.md). O primeiro acesso à API cria o banco no volume. O arquivo `/data/telegram.sqlite` guarda separadamente os dados temporários do bot. Preserve o volume nas atualizações. O recorde local de cada navegador é independente.
+Use uma instância por volume. O Rubinho e os outros serviços atrás do Caddy têm seus próprios volumes e continuam sob seus respectivos projetos.
 
-Mantenha uma instância do Hugatto e o mesmo nome de projeto Compose. A atualização troca apenas o container do jogo. O serviço, a rede externa, o destino do proxy e o domínio continuam os mesmos. O Rubinho usa seu próprio banco. **Não monte o volume do Rubinho no Hugatto.**
+## Preparar a versão
 
-## Construir, iniciar e atualizar
-
-Execute os comandos abaixo na raiz do projeto em um terminal Linux ou WSL com a chave SSH já autorizada para o servidor do Rubinho. Substitua `IP_DO_SERVIDOR` pelo endereço do servidor.
+Na sua máquina, a partir de uma versão registrada no Git, envie os arquivos de implantação por SSH. Use Linux ou WSL e substitua o destino pelo servidor.
 
 ```sh
 DESTINO=admin@IP_DO_SERVIDOR
-ssh "$DESTINO" 'mkdir -p /opt/stacks/hugatto/tools'
-scp -r public Dockerfile .dockerignore package.json package-lock.json compose.yaml compose.prod.yaml Caddyfile.hugatto "$DESTINO":/opt/stacks/hugatto/
-scp tools/server.js tools/http.js tools/leaderboard.js tools/telegram*.js "$DESTINO":/opt/stacks/hugatto/tools/
+git archive HEAD Dockerfile .dockerignore .env.example package.json package-lock.json \
+    compose.yaml compose.prod.yaml Caddyfile.fliperama server games tools/telegram-webhook.js |
+    ssh "$DESTINO" 'mkdir -p /opt/stacks/fliperama && tar -x -C /opt/stacks/fliperama'
 ```
 
-O arquivo local `compose.override.yaml` fica fora do envio. As opções `-f` abaixo selecionam a configuração que liga o jogo à rede externa sem publicar portas no host. Para ativar o bot, prepare o `.env` no servidor antes de recriar o container e registre o [webhook](telegram.md#registrar-e-conferir-o-webhook) depois de confirmar a saúde do serviço. Execute no servidor após cada envio.
+No servidor, prepare o [`.env` do Telegram](telegram.md) se for habilitar o bot. A configuração de produção usa somente os dois arquivos Compose indicados e entra na rede do Caddy sem publicar portas no host.
 
 ```sh
-cd /opt/stacks/hugatto
-find public tools -type d -exec chmod 0755 {} +
-find public tools -type f -exec chmod 0644 {} +
-chmod 0644 Dockerfile .dockerignore package.json package-lock.json compose.yaml compose.prod.yaml Caddyfile.hugatto
+cd /opt/stacks/fliperama
 docker network inspect beammp-manager_default --format '{{.Name}}'
 docker compose -f compose.yaml -f compose.prod.yaml config -q
-docker compose -f compose.yaml -f compose.prod.yaml up -d --build --no-deps --wait hugatto
-docker compose -f compose.yaml -f compose.prod.yaml ps
+docker compose -f compose.yaml -f compose.prod.yaml build fliperama
+```
+
+Em uma instalação nova, crie o volume com `docker volume create hugatto_scores` ou escolha outro nome e configure `FLIPERAMA_DATA_VOLUME`. Em uma migração, confira o volume existente e siga a seção abaixo antes de subir o serviço.
+
+## Migrar o deploy do Hugatto
+
+O projeto anterior fica em `/opt/stacks/hugatto` e deve estar disponível para rollback. O Fliperama usa o mesmo volume `hugatto_scores`. O Hugatto abre o placar em `/data/scores.sqlite`, e o bot lê sessões e recibos em `/data/telegram.sqlite`. A configuração existente em `/opt/stacks/hugatto/.env` pode ser copiada para o novo diretório com `install -m 0600`. Preserve o token, o usuário, o segredo e a origem para reaproveitar o webhook e as sessões.
+
+Depois de construir a imagem nova, confira o volume, pare a instância anterior e faça a cópia do placar. Execute no servidor antes de iniciar o Fliperama.
+
+```sh
+cd /opt/stacks/hugatto
 docker volume inspect hugatto_scores --format '{{.Name}}'
-docker exec beammp-caddy wget -qO- http://hugatto:8080/ | grep '<title>'
-docker exec beammp-caddy wget -qO- http://hugatto:8080/api/scores
+docker compose -f compose.yaml -f compose.prod.yaml stop hugatto
+umask 077
+mkdir -p /opt/stacks/fliperama/backups
+docker compose -f compose.yaml -f compose.prod.yaml cp \
+    hugatto:/data/scores.sqlite "/opt/stacks/fliperama/backups/scores-$(date -u +%Y%m%dT%H%M%SZ).sqlite"
 ```
 
-Para construir sem iniciar, use `docker compose -f compose.yaml -f compose.prod.yaml build hugatto`. Para ver erros, use `docker compose -f compose.yaml -f compose.prod.yaml logs --tail 50 hugatto`. Mantenha `config -q` na validação. A saída completa do Compose pode imprimir segredos.
+Se a cópia falhar, investigue antes de iniciar o serviço novo. Os endereços `/`, `/telegram`, `/api/scores` e os paths anteriores de sessão e assets continuam atendidos pelo Hugatto. Novos lançamentos usam `/games/hugatto/`. O alias de rede permite reaproveitar a configuração ativa do Caddy e o endereço do webhook.
 
-Atualizações do jogo dispensam recarga do Caddy. Se remover arquivos de `public/` no projeto, retire também as cópias obsoletas de `/opt/stacks/hugatto/public/` antes do build. Para voltar a uma versão anterior, reenvie a versão desejada e execute o mesmo comando de atualização. Uma versão antiga sem a API deixa o ranking inacessível enquanto estiver em uso.
-
-## Persistência e cópia de segurança
-
-O volume `hugatto_scores` sobrevive a reinício, reconstrução, recriação do container e `docker compose down`. **Não use `down -v` nem remova esse volume** se quiser preservar o ranking. O volume fica no host Docker. Ao mudar de máquina, leve também uma cópia do banco.
-
-Para fazer uma cópia consistente, interrompa somente o Hugatto enquanto copia o arquivo. O bloco abaixo religa o jogo mesmo se a cópia falhar. Execute no servidor após a primeira inicialização e antes de mudanças no banco.
+## Iniciar ou atualizar
 
 ```sh
-cd /opt/stacks/hugatto
-(
-    set -eu
-    umask 077
-    mkdir -p -m 700 backups
-    destino="backups/scores-$(date -u +%Y%m%dT%H%M%SZ).sqlite"
-    docker compose -f compose.yaml -f compose.prod.yaml stop hugatto
-    trap 'docker compose -f compose.yaml -f compose.prod.yaml up -d --no-deps --wait hugatto' EXIT
-    docker compose -f compose.yaml -f compose.prod.yaml cp hugatto:/data/scores.sqlite "$destino"
-    chmod 600 "$destino"
-    test -s "$destino"
-    printf 'Banco salvo em %s\n' "$destino"
-)
+cd /opt/stacks/fliperama
+docker compose -f compose.yaml -f compose.prod.yaml up -d --build --wait fliperama
+docker compose -f compose.yaml -f compose.prod.yaml ps
+docker exec beammp-caddy wget -qO- http://fliperama:8080/healthz
+docker exec beammp-caddy wget -qO- http://fliperama:8080/games/hugatto/api/scores
 ```
 
-Para restaurar uma cópia, guarde primeiro o placar atual e pare o Hugatto. O banco restaurado substitui as partidas do volume. Grave-o como o usuário `node` e confira a integridade antes de substituir o arquivo. A etapa de verificação ao final desta página permite conferir o resultado.
+O [Caddyfile.fliperama](../Caddyfile.fliperama) é o bloco de referência para uma instalação nova. Em produção, o container `beammp-caddy` já recebe as portas 80 e 443 e lê `/opt/stacks/beammp-manager/caddy/Caddyfile` no host. Se adicionar um domínio, aponte o DNS para esse proxy e valide o arquivo do Caddy antes de recarregá-lo. A migração no domínio atual funciona com a configuração em uso.
+
+Confira o [webhook](telegram.md#registrar-e-conferir-o-webhook) com `info` e use `set` se a configuração mudou. Da máquina local, rode os seguintes testes. O verificador consulta o ranking sem gravar partidas.
 
 ```sh
-cd /opt/stacks/hugatto
+curl -fsS https://hugatto.dibre.fun/healthz
+curl -fsSI https://hugatto.dibre.fun/games/hugatto/telegram
+npm run verify:hugatto -- https://hugatto.dibre.fun
+BASE_URL=https://hugatto.dibre.fun npm run test:browser -- games/hugatto
+```
+
+## Persistência e rollback
+
+O volume externo sobrevive à recriação dos containers. Para fazer uma cópia consistente do placar depois da migração, pare `fliperama`, copie `fliperama:/data/scores.sqlite` com `docker compose cp` e religue o serviço. Preserve o volume e guarde apenas o arquivo do placar no backup. O banco do bot contém dados temporários de sessão.
+
+Se precisar voltar ao deploy anterior durante a migração, pare o Fliperama e volte a subir o serviço `hugatto` no diretório anterior, com os arquivos Compose originais. Se o Caddy passou a usar `fliperama:8080`, restaure o destino `hugatto:8080`. O volume permanece disponível para o serviço anterior.
+
+### Restaurar o placar do Hugatto
+
+Guarde uma cópia do placar atual antes de restaurar, porque o arquivo da cópia vai substituir as partidas do volume. O comando prepara o banco no mesmo volume, confere o SQLite e a tabela do jogo e só então substitui o arquivo. Execute em `/opt/stacks/fliperama`.
+
+```sh
 origem=backups/scores-AAAAMMDDTHHMMSSZ.sqlite
 test -s "$origem" &&
-docker compose -f compose.yaml -f compose.prod.yaml stop hugatto &&
-docker compose -f compose.yaml -f compose.prod.yaml run --rm --no-deps -T hugatto node --input-type=module -e '
+docker compose -f compose.yaml -f compose.prod.yaml stop fliperama &&
+docker compose -f compose.yaml -f compose.prod.yaml run --rm --no-deps -T fliperama node --input-type=module -e '
   import { readFileSync, renameSync, writeFileSync } from "node:fs"
   import sqlite from "node-sqlite3-wasm"
   const path = "/data/restore.sqlite"
@@ -87,52 +99,6 @@ docker compose -f compose.yaml -f compose.prod.yaml run --rm --no-deps -T hugatt
   db.get("SELECT id, name, score, run FROM scores LIMIT 1")
   db.close()
   renameSync(path, "/data/scores.sqlite")
-' < "$origem"
-docker compose -f compose.yaml -f compose.prod.yaml up -d --no-deps --wait hugatto
+' < "$origem" &&
+docker compose -f compose.yaml -f compose.prod.yaml up -d --wait fliperama
 ```
-
-## DNS e HTTPS na primeira instalação
-
-Esta etapa já foi feita no ambiente atual. O registro A de `hugatto.dibre.fun` deve apontar para o mesmo IPv4 do servidor do Rubinho. Se existir um AAAA, ele deve levar ao mesmo proxy por IPv6. O Caddy recebe o tráfego das portas 80 e 443, redireciona HTTP para HTTPS e gerencia emissão e renovação do certificado. Mantenha os volumes de dados do proxy.
-
-Inclua o bloco de [Caddyfile.hugatto](../Caddyfile.hugatto) uma única vez no arquivo compartilhado. O Caddy usa um arquivo individual montado por bind. Preserve o arquivo no lugar ao gravar. Primeiro confirme que a configuração ativa e a salva coincidem e que o destino interno do jogo responde.
-
-```sh
-cd /opt/stacks/hugatto
-cfg=/opt/stacks/beammp-manager/caddy/Caddyfile
-if grep -Fq 'hugatto.dibre.fun' "$cfg"; then
-    echo 'O domínio já está configurado.'
-else
-    mkdir -p -m 700 backups
-    backup="backups/Caddyfile.$(date -u +%Y%m%dT%H%M%SZ)"
-    cp -p "$cfg" "$backup" &&
-    { cat "$cfg"; printf '\n'; cat Caddyfile.hugatto; } |
-        docker exec -i beammp-caddy caddy validate --config - --adapter caddyfile &&
-    cmp "$cfg" "$backup" &&
-    {
-        { printf '\n'; cat Caddyfile.hugatto; } >> "$cfg" &&
-        docker exec beammp-caddy caddy validate --config /etc/caddy/Caddyfile &&
-        docker exec beammp-caddy caddy reload --config /etc/caddy/Caddyfile ||
-        { cat "$backup" > "$cfg"; echo 'Falha ao aplicar configuração. Cópia restaurada.' >&2; exit 1; }
-    }
-fi
-```
-
-A cópia anterior à instalação inicial está em `/opt/stacks/hugatto/backups/Caddyfile.20261229T000125Z`. Use-a como referência. Se precisar retirar o domínio no futuro, preserve as mudanças posteriores dos outros sites e remova apenas o bloco do Hugatto, valide e recarregue.
-
-## Verificar a publicação
-
-Execute na máquina local a partir do projeto. O teste em navegadores requer as dependências descritas no [README](../README.md#testes).
-
-```sh
-curl -I http://hugatto.dibre.fun/
-curl -fsSI https://hugatto.dibre.fun/
-curl -fsSI https://hugatto.dibre.fun/telegram
-curl -fsS https://hugatto.dibre.fun/api/scores
-node tools/verify.js
-BASE_URL=https://hugatto.dibre.fun npm run test:browser
-curl -fsS -o /dev/null -w 'Rubinho %{http_code}\n' https://rubinho.dibre.fun/
-curl -fsS -o /dev/null -w 'API %{http_code}\n' https://rubinho.dibre.fun/api/laps
-```
-
-O primeiro endereço redireciona para HTTPS. O jogo, o Rubinho e ambas as APIs devem responder com HTTP 200. Um placar vazio devolve `{"scores":[]}`. A verificação não grava pontuações e os testes com `BASE_URL` simulam os envios. No servidor, `docker inspect --format '{{.Name}} {{.State.StartedAt}} {{.RestartCount}}' beammp-caddy rubinho-rubinho-1` permite comparar os containers existentes antes e depois de atualizar o Hugatto.

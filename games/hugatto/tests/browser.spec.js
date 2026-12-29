@@ -28,7 +28,7 @@ test.beforeEach(async ({ page }) => {
   const time = new Date('2026-03-01T10:00:00Z')
   await page.clock.install({ time })
   await page.clock.pauseAt(new Date(time.getTime() + 1000))
-  await page.goto('/')
+  await page.goto('/games/hugatto/')
   await state(page, 'menu')
   await tick(page, 100)
 })

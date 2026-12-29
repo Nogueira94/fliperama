@@ -2,7 +2,8 @@ import { test, expect } from '@playwright/test'
 
 const name = 'João D’Ávila'
 const code = 'x'.repeat(43)
-const entry = '/telegram#code=' + code
+const mount = '/games/hugatto'
+const entry = mount + '/telegram#code=' + code
 const state = (page, screen) => expect(page.locator('#app')).toHaveAttribute('data-screen', screen)
 
 async function tick(page, ms) {
@@ -37,7 +38,7 @@ test('Telegram limpa o código, mostra o nome público e preserva o apelido web'
     if (route.request().method() === 'POST') exchanged.push(route.request().postDataJSON())
     return route.fulfill({ json: { name } })
   })
-  await page.goto('/')
+  await page.goto(mount + '/')
   await page.evaluate(() => localStorage.setItem('hugatto.nome', 'Apelido web'))
   await page.goto(entry)
   await state(page, 'menu')
@@ -54,7 +55,7 @@ test('Telegram limpa o código, mostra o nome público e preserva o apelido web'
   await page.keyboard.press('p')
   await page.locator('#home').click()
   await expect(page.locator('#telegram-name')).toHaveText(name)
-  await page.goto('/')
+  await page.goto(mount + '/')
   await expect(page.locator('#player')).toHaveValue('Apelido web')
   await expect(page.locator('#telegram-player')).toBeHidden()
 })
@@ -65,7 +66,7 @@ test('um código inválido ou sessão ausente orienta a reabrir sem entrar como 
     if (route.request().method() === 'GET') gets++
     return route.fulfill({ status: 401, json: {} })
   })
-  for (const path of [entry, '/telegram']) {
+  for (const path of [entry, mount + '/telegram']) {
     await page.goto(path)
     await expect(page.locator('#loading')).toContainText('Volte ao Telegram e toque em Jogar')
     await expect(page).toHaveURL(/\/telegram$/)
@@ -163,7 +164,7 @@ test('voo pelo Telegram gira sem perder ponto, pausa e reenvia o mesmo run sem n
 
 test('teclado virtual reduz a área visível e permite decolar pelo campo web', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 600 })
-  await page.goto('/')
+  await page.goto(mount + '/')
   await state(page, 'menu')
   await page.locator('#player').fill('Piloto')
   await page.evaluate(() => {

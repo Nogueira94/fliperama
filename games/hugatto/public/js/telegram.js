@@ -1,6 +1,7 @@
 import { playerName } from './score-rules.js'
 
-export const viaTelegram = location.pathname === '/telegram'
+export const api = new URL('../api/', import.meta.url)
+export const viaTelegram = location.pathname === new URL('../telegram', import.meta.url).pathname
 export const reopen = 'Sessão inválida ou expirada. Volte ao Telegram e toque em Jogar.'
 
 // Use the URL only once, before waiting for images or the first frame.
@@ -8,10 +9,10 @@ export const reopen = 'Sessão inválida ou expirada. Volte ao Telegram e toque 
 // select an earlier player who used this WebView.
 export async function openTelegram() {
   const fragment = location.hash
-  history.replaceState(null, '', '/telegram')
+  history.replaceState(null, '', location.pathname)
   const controller = new AbortController()
   const timeout = setTimeout(() => controller.abort(), 8000)
-  const request = options => fetch('/api/telegram/session', {
+  const request = options => fetch(new URL('telegram/session', api), {
     cache: 'no-store', signal: controller.signal, ...options,
   })
   try {

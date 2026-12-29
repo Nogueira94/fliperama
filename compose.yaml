@@ -1,6 +1,6 @@
-name: hugatto
+name: fliperama
 services:
-  hugatto:
+  fliperama:
     build: .
     restart: unless-stopped
     read_only: true
@@ -10,6 +10,8 @@ services:
       TELEGRAM_GAME_SHORT_NAME: ${TELEGRAM_GAME_SHORT_NAME:-}
       TELEGRAM_WEBHOOK_SECRET: ${TELEGRAM_WEBHOOK_SECRET:-}
       TELEGRAM_ORIGIN: ${TELEGRAM_ORIGIN:-https://hugatto.dibre.fun}
+      HUGATTO_TELEGRAM_GAME_SHORT_NAME: ${HUGATTO_TELEGRAM_GAME_SHORT_NAME:-}
+      HUGATTO_ORIGIN: ${HUGATTO_ORIGIN:-}
     volumes:
       - scores:/data
     tmpfs:
@@ -23,3 +25,5 @@ services:
       driver: local
 volumes:
   scores:
+    # Keep the existing deployment and its SQLite files across the project rename.
+    name: ${FLIPERAMA_DATA_VOLUME:-hugatto_scores}

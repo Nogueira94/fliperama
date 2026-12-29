@@ -1,9 +1,9 @@
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import sqlite from 'node-sqlite3-wasm'
-import { MAX_NAME, MAX_SCORE, TOP, playerName, validScore } from '../public/js/score-rules.js'
-import { skinById } from '../public/js/skins.js'
-import { json, readJson } from './http.js'
+import { MAX_NAME, MAX_SCORE, TOP, playerName, validScore } from './public/js/score-rules.js'
+import { skinById } from './public/js/skins.js'
+import { json, readJson } from '../../server/http.js'
 
 function openBoard(directory) {
   mkdirSync(directory, { recursive: true })

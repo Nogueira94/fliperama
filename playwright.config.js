@@ -4,7 +4,7 @@ const external = process.env.BASE_URL
 const local = 'http://127.0.0.1:4174'
 
 export default defineConfig({
-  testDir: 'tests',
+  testDir: 'games',
   testMatch: '**/*.spec.js',
   workers: 3,
   timeout: 35000,
@@ -14,9 +14,9 @@ export default defineConfig({
     trace: 'retain-on-failure',
   },
   webServer: external ? undefined : {
-    command: 'node tools/server.js',
-    env: { HOST: '127.0.0.1', PORT: '4174', HUGATTO_DATA_DIR: 'test-results/board' },
-    url: local,
+    command: 'node server/server.js',
+    env: { HOST: '127.0.0.1', PORT: '4174', FLIPERAMA_DATA_DIR: 'test-results/board' },
+    url: local + '/healthz',
   },
   projects: [
     { name: 'chromium', use: { browserName: 'chromium', viewport: { width: 1366, height: 768 } } },

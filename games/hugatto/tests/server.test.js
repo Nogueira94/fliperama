@@ -25,7 +25,7 @@ async function fixture(t) {
   })
   async function start() {
     await stop()
-    child = spawn(process.execPath, ['tools/server.js'], {
+    child = spawn(process.execPath, ['server/server.js'], {
       windowsHide: true,
       env: { ...process.env, HOST: '127.0.0.1', PORT: '0', HUGATTO_DATA_DIR: directory },
     })
@@ -146,7 +146,8 @@ test('jogo e áudio continuam disponíveis mesmo sem acesso ao armazenamento pri
     const cached = await fetch(asset, { headers: { 'If-None-Match': response.headers.get('etag') } })
     assert.equal(cached.status, 304, path)
   }
-  for (const path of ['/tools/server.js', '/data/scores.sqlite', '/package.json', '/..%2ftools%2fserver.js']) {
+  for (const path of ['/server/server.js', '/data/scores.sqlite', '/package.json', '/..%2fserver%2fserver.js',
+    '/games/hugatto/leaderboard.js', '/games/hugatto/docs/arte.md', '/games/hugatto/public/index.html']) {
     assert.equal((await fetch(new URL(path, url))).status, 404, path)
   }
   assert.equal((await fetch(new URL('/', url), { method: 'POST' })).status, 405)

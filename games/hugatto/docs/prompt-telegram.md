@@ -1,5 +1,7 @@
 # Prompt para adicionar o Hugatto ao Telegram
 
+Registro histórico da integração inicial. A estrutura e os comandos atuais estão no [guia do Hugatto no Telegram](telegram.md).
+
 Implemente neste repositório o Hugatto como jogo HTML5 da **Telegram Gaming Platform**, usando a API de jogos registrada com `/newgame` no @BotFather. Adicione a entrada pelo Telegram ao mesmo jogo que já roda em `https://hugatto.dibre.fun/`. As partidas dos dois acessos entram no mesmo ranking público. Para quem abre pelo Telegram, use automaticamente o nome de exibição da conta do Telegram no placar.
 
 ## Referência de implementação

@@ -1,5 +1,5 @@
 # Local only. Compose automatically includes this file without explicit -f.
 services:
-  hugatto:
+  fliperama:
     ports:
-      - "127.0.0.1:${HUGATTO_PORT:-8181}:8080"
+      - "127.0.0.1:${FLIPERAMA_PORT:-${HUGATTO_PORT:-8181}}:8080"

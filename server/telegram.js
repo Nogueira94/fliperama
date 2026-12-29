@@ -1,0 +1,124 @@
+import { timingSafeEqual } from 'node:crypto'
+import { json, readJson } from './http.js'
+
+export const WEBHOOK_PATH = '/api/telegram/webhook'
+export const updates = ['message', 'callback_query']
+
+export function httpsOrigin(value) {
+  const url = new URL(value)
+  if (url.protocol !== 'https:' || url.href !== url.origin + '/') {
+    throw new Error('A origem precisa ser HTTPS e não pode incluir um caminho.')
+  }
+  return url.origin
+}
+
+export function telegramConfig(env) {
+  const token = env.TELEGRAM_BOT_TOKEN
+  const secret = env.TELEGRAM_WEBHOOK_SECRET
+  const username = env.TELEGRAM_BOT_USERNAME?.replace(/^@/, '').toLowerCase()
+  if (!token && !secret) return null
+  if (!/^\d+:[\w-]+$/.test(token || '') || !/^[\w-]{1,256}$/.test(secret || '') ||
+      !/^\w+$/.test(username || '')) throw new Error('Configuração do Telegram inválida.')
+  return { token, secret, username, origin: httpsOrigin(env.TELEGRAM_ORIGIN) }
+}
+
+export async function botRequest(token, method, params, send = fetch) {
+  const response = await send(`https://api.telegram.org/bot${token}/${method}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(params),
+    signal: AbortSignal.timeout(4000),
+    redirect: 'error',
+  })
+  const data = await response.json()
+  if (!response.ok || data?.ok !== true) throw new Error('Falha na Bot API.')
+  return data.result
+}
+
+function commandName(message, username) {
+  if (!Number.isSafeInteger(message?.chat?.id) || message.from?.is_bot || typeof message.text !== 'string' ||
+      !['private', 'group', 'supergroup'].includes(message.chat.type)) return
+  const match = /^\/([a-z0-9_]{1,32})(?:@(\w+))?(?:\s|$)/i.exec(message.text)
+  if (match && (!match[2] || match[2].toLowerCase() === username)) return match[1].toLowerCase()
+}
+
+export function createTelegramBot(config, store, entries, send) {
+  const commands = new Map()
+  const games = new Map()
+  for (const entry of entries) {
+    if (!/^[a-z0-9_]{1,32}$/.test(entry.command) || commands.has(entry.command)) {
+      throw new Error(`Comando do Telegram inválido ou duplicado: ${entry.command}`)
+    }
+    if (entry.gameShortName) {
+      if (!/^\w+$/.test(entry.gameShortName) || games.has(entry.gameShortName) || typeof entry.launch !== 'function') {
+        throw new Error(`Jogo do Telegram inválido ou duplicado: ${entry.gameShortName}`)
+      }
+      games.set(entry.gameShortName, entry)
+    } else {
+      const link = new URL(entry.miniAppUrl)
+      const appLink = new RegExp(`^/${config.username}/[a-z0-9_]+$`, 'i')
+      if (link.origin !== 'https://t.me' || link.username || link.password || !appLink.test(link.pathname)) {
+        throw new Error(`Link de Mini App inválido para /${entry.command}.`)
+      }
+    }
+    commands.set(entry.command, entry)
+  }
+  const expected = Buffer.from(config.secret)
+  const call = (method, params) => botRequest(config.token, method, params, send)
+
+  async function answer(query) {
+    const reply = params => call('answerCallbackQuery', { callback_query_id: query.id, cache_time: 0, ...params })
+    const game = games.get(query.game_short_name)
+    const { from } = query
+    try {
+      if (game && Number.isSafeInteger(from?.id) && from.id > 0 && !from.is_bot) {
+        const url = await game.launch(from)
+        await reply({ url })
+        return
+      }
+    } catch { /* Do not log launch URLs or Bot API responses. */ }
+    const text = game ? `Não foi possível abrir o jogo. Envie /${game.command} e tente novamente.` :
+      'Este jogo não está disponível no Fliperama.'
+    await reply({ show_alert: true, text })
+  }
+
+  async function sendEntry(entry, message) {
+    const chat = {
+      chat_id: message.chat.id,
+      message_thread_id: message.is_topic_message ? message.message_thread_id : undefined,
+    }
+    if (entry.gameShortName) {
+      await call('sendGame', {
+        ...chat, game_short_name: entry.gameShortName,
+        reply_markup: { inline_keyboard: [[{ text: 'Jogar', callback_game: {} }]] },
+      })
+    } else {
+      await call('sendMessage', {
+        ...chat, text: entry.title,
+        reply_markup: { inline_keyboard: [[{ text: 'Abrir', url: entry.miniAppUrl }]] },
+      })
+    }
+  }
+
+  return async (req, res) => {
+    if (req.method !== 'POST') {
+      res.setHeader('Allow', 'POST')
+      return json(res, 405, { error: 'Método inválido.' })
+    }
+    const supplied = Buffer.from(req.headers['x-telegram-bot-api-secret-token'] || '')
+    if (supplied.length !== expected.length || !timingSafeEqual(supplied, expected)) {
+      return json(res, 403, { error: 'Segredo inválido.' })
+    }
+    const update = await readJson(req, res, 64 * 1024)
+    if (!update) return
+    const { update_id, message, callback_query: query } = update
+    if (!Number.isSafeInteger(update_id) || update_id < 0) return json(res, 400, { error: 'Update inválido.' })
+    if (typeof query?.id === 'string' && query.id && typeof query.game_short_name === 'string') {
+      if (store.claim(update_id)) await answer(query)
+    } else {
+      const entry = commands.get(commandName(message, config.username))
+      if (entry && store.claim(update_id)) await sendEntry(entry, message)
+    }
+    json(res, 200, { ok: true })
+  }
+}
