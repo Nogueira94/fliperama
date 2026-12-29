@@ -12,6 +12,7 @@ services:
       TELEGRAM_ORIGIN: ${TELEGRAM_ORIGIN:-https://hugatto.dibre.fun}
       HUGATTO_TELEGRAM_GAME_SHORT_NAME: ${HUGATTO_TELEGRAM_GAME_SHORT_NAME:-}
       HUGATTO_ORIGIN: ${HUGATTO_ORIGIN:-}
+      TELEGRAM_REMOTE_GAMES: ${TELEGRAM_REMOTE_GAMES:-}
     volumes:
       - scores:/data
     tmpfs:

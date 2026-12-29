@@ -15,9 +15,13 @@ Crie o bot com `/newbot` no [BotFather](https://t.me/BotFather) se necessário. 
 
 O Compose lê o `.env`. Para rodar fora dele, use `node --env-file=.env server/server.js`. Guarde o token e o segredo no servidor. A integração do Telegram fica indisponível sem as credenciais e os jogos continuam abrindo pela web.
 
+## Jogos em containers próprios
+
+`TELEGRAM_REMOTE_GAMES` lista os jogos que rodam fora deste servidor, como `vestiario=http://vestiario:8080`, separados por vírgula. O nome é o comando e também o nome curto do BotFather. O webhook repassa a eles os comandos e botões correspondentes, com o mesmo segredo. Se um deles não responder, o jogador recebe um aviso e os outros jogos continuam. Sem a variável, só os jogos do [registro](../server/games.js) respondem.
+
 ## Comandos
 
-Use `/setcommands` no BotFather para publicar a lista de comandos. A entrada atual é `hugatto - Jogar Hugatto`. Em grupos, os jogadores podem enviar `/hugatto@fliperamagamesbot`. Se o Telegram mostrar **Iniciar** no primeiro acesso, abra a conversa e envie o comando do jogo. Veja [como registrar novos comandos](jogos.md).
+Use `/setcommands` no BotFather para publicar a lista de comandos. As entradas são `hugatto - Jogar Hugatto` e `vestiario - Jogar Um Dia no Vestiário`. Em grupos, os jogadores podem enviar `/hugatto@fliperamagamesbot`. Se o Telegram mostrar **Iniciar** no primeiro acesso, abra a conversa e envie o comando do jogo. Veja [como registrar novos comandos](jogos.md).
 
 ## Registrar e conferir o webhook
 
