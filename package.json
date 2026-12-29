@@ -5,9 +5,11 @@
   "type": "module",
   "scripts": {
     "start": "node server/server.js",
+    "start:vestiario": "node games/vestiario/server.js",
     "test": "node --test server games",
     "test:browser": "playwright test",
     "verify:hugatto": "node games/hugatto/verify.js",
+    "verify:vestiario": "node games/vestiario/verify.js",
     "verify": "npm run verify:hugatto --"
   },
   "engines": {

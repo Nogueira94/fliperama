@@ -5,6 +5,7 @@ O [@fliperamagamesbot](https://t.me/fliperamagamesbot) reúne jogos e Mini Apps 
 | Jogo | Comando no Telegram | Web |
 | --- | --- | --- |
 | [Hugatto](games/hugatto/README.md) | `/hugatto` | [Jogar Hugatto](https://hugatto.dibre.fun/games/hugatto/) |
+| [Um Dia no Vestiário](games/vestiario/README.md) | `/vestiario` | Só pelo [Telegram](https://t.me/fliperamagamesbot?game=vestiario) |
 
 Em grupos, envie `/hugatto@fliperamagamesbot` e toque em **Jogar**. O Hugatto compartilha o placar entre web e Telegram.
 
@@ -36,7 +37,7 @@ Abra [Hugatto no Docker local](http://127.0.0.1:8181/games/hugatto/).
 | [tools/telegram-webhook.js](tools/telegram-webhook.js) | Registrar e consultar o webhook compartilhado |
 | [docs/](docs/) | Guias para adicionar jogos, configurar o bot e publicar o Fliperama |
 
-O servidor monta os jogos em `/games/<id>/`. O bot recebe os comandos e callbacks em um único webhook. Consulte o [guia para adicionar um jogo ou Mini App](docs/jogos.md) e o [guia de publicação e migração](docs/publicacao.md).
+O servidor monta os jogos em `/games/<id>/`. O bot recebe os comandos e callbacks em um único webhook. O Vestiário roda em [container próprio](games/vestiario/docs/publicacao.md), e o webhook repassa os comandos dele. Consulte o [guia para adicionar um jogo ou Mini App](docs/jogos.md) e o [guia de publicação e migração](docs/publicacao.md).
 
 ## Testes
 
