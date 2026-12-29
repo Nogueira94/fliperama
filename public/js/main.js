@@ -149,15 +149,14 @@ function show(next) {
 function announceLevel() {
   const label = `Nível ${game.level}`
   const scene = sceneForLevel(game.level).label
-  const promoted = game.level > 1
   get('level').textContent = label
   get('level-badge').title = scene
   const notice = get('level-up')
-  notice.textContent = promoted ? label : `${label} · ${scene}`
-  notice.classList.remove('blink')
+  notice.textContent = `${label} · ${scene}`
   notice.hidden = false
-  if (promoted) animate(notice, 'blink')
-  noticeUntil = game.elapsed + (promoted ? .9 : 2)
+  if (game.level > 1) animate(notice, 'highlight')
+  else notice.classList.remove('highlight')
+  noticeUntil = game.elapsed + 2
 }
 
 function start() {

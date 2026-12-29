@@ -19,7 +19,7 @@ Escolha o Hugo e passe entre as torres. Cada par ultrapassado por inteiro vale u
 
 ## Níveis e cenários
 
-O voo começa com o aviso **Nível 1 · Rio de Janeiro**. A cada mudança de nível, o texto na base da tela pisca uma vez em 160 ms. A opção de reduzir movimento do sistema desativa a piscada. A bandeira no alto indica o nível durante todo o voo. A abertura perde 5 unidades por nível até chegar a 142. A sequência de cenários recomeça a cada sete níveis, sem reiniciar a dificuldade.
+O voo começa com o aviso **Nível 1 · Rio de Janeiro**. A cada mudança de nível, o número do nível e o nome do cenário aparecem na base da tela por dois segundos, com um leve destaque na entrada. A opção de reduzir movimento do sistema mantém o aviso estático. A bandeira no alto indica o nível durante todo o voo. A abertura perde 5 unidades por nível até chegar a 142. A sequência de cenários recomeça a cada sete níveis, sem reiniciar a dificuldade.
 
 | Nível | Pontos | Cenário | Abertura |
 | --- | --- | --- | --- |
@@ -27,7 +27,7 @@ O voo começa com o aviso **Nível 1 · Rio de Janeiro**. A cada mudança de ní
 | 2 | 5–9 | UnB | 177 |
 | 3 | 10–14 | Itaú | 172 |
 | 4 | 15–19 | Maracanã | 167 |
-| 5 | 20–24 | Mansão do Hugo | 162 |
+| 5 | 20–24 | Hugo's Mansion | 162 |
 | 6 | 25–29 | Quarto | 157 |
 | 7 | 30–34 | Podcast | 152 |
 | 8 | 35–39 | Rio de Janeiro | 147 |

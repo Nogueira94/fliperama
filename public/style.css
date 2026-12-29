@@ -163,18 +163,19 @@ button.plate:active { transform: translateY(var(--unit)); filter: none; }
   height: 9.45%;
   display: grid;
   place-items: center;
+  padding-inline: var(--inset);
   pointer-events: none;
-  font-size: clamp(20px, min(5.8dvh, 8.3vw), 62px);
+  font-size: clamp(18px, min(5.8cqh, 6.6cqw), 56px);
   line-height: 1;
+  text-align: center;
   color: #fff5a4;
   paint-order: stroke fill;
   -webkit-text-stroke: .16em var(--ink);
   filter: drop-shadow(0 .08em 0 var(--ink));
 }
-#level-up.blink { animation: blink .16s linear 1; }
-@keyframes blink {
-  0%, 20%, 80%, 100% { opacity: 1; }
-  35%, 65% { opacity: 0; }
+#level-up.highlight { animation: level-highlight .24s ease-out; }
+@keyframes level-highlight {
+  from { transform: scale(.96); color: #fffce7; }
 }
 /* A pause must not restart the one-shot animation on resume. */
 #app:not([data-screen="playing"]) #level-up { visibility: hidden; }

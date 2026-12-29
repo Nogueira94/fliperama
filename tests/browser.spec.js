@@ -298,16 +298,14 @@ test('uma partida chega ao nível 9, repete os cenários, salva para outro jogad
     const points = Number(await page.locator('#score').textContent())
     if (points >= level * 5) {
       level++
+      const { label } = scenes[level - 1]
       await expect(page.locator('#level')).toHaveText('Nível ' + level)
-      await expect(page.locator('#level-up')).toBeVisible()
       const notice = page.locator('#level-up')
-      await expect(notice).toHaveText(level === 1 ? 'Nível 1 · Rio de Janeiro' : `Nível ${level}`)
-      await expect(page.locator('#level-badge')).toHaveAttribute('title', scenes[level - 1].label)
-      await expect(notice).toHaveCSS('animation-name', level === 1 ? 'none' : 'blink')
-      if (level > 1) {
-        await expect(notice).toHaveCSS('animation-iteration-count', '1')
-        await expect(notice).toHaveCSS('animation-duration', '0.16s')
-      }
+      await expect(notice).toBeVisible()
+      await expect(notice).toHaveText(`Nível ${level} · ${label}`)
+      await expect(page.locator('#level-badge')).toHaveAttribute('title', label)
+      await expect(notice).toHaveCSS('animation-name', level === 1 ? 'none' : 'level-highlight')
+      await expect(notice).toHaveCSS('opacity', '1')
       if (level === 2) {
         await page.keyboard.press('p')
         await expect(page.locator('#end-level')).toHaveText('2')

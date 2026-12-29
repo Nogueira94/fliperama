@@ -7,7 +7,7 @@ export const SCENES = [
   { id: 'unb', label: 'UnB', focus: .36, water: true },
   { id: 'itau', label: 'Itaú', focus: .19, sky: ['#5199ef', '#88d5ff', '#fff0bd', '#ffbc87'] },
   { id: 'maracana', label: 'Maracanã', focus: .5, sky: ['#736fde', '#ff9890', '#ffe69a', '#fff8d0'] },
-  { id: 'hugos-mansion', label: 'Mansão do Hugo', focus: .44, water: true },
+  { id: 'hugos-mansion', label: "Hugo's Mansion", focus: .44, water: true },
   { id: 'quarto', label: 'Quarto', focus: .72, sky: ['#8889ed', '#fcc1ae', '#ffedca', '#fff0df'] },
   { id: 'podcast', label: 'Podcast', focus: .635, sky: ['#30265e', '#796bc6', '#e886a6', '#ffca95'] },
 ]
