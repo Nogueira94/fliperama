@@ -148,12 +148,16 @@ function show(next) {
 
 function announceLevel() {
   const label = `Nível ${game.level}`
+  const scene = sceneForLevel(game.level).label
+  const promoted = game.level > 1
   get('level').textContent = label
-  if (game.level > 1) animate(get('level-badge'), 'promoted')
+  get('level-badge').title = scene
   const notice = get('level-up')
-  notice.textContent = `${label} · ${sceneForLevel(game.level).label}`
+  notice.textContent = promoted ? label : `${label} · ${scene}`
+  notice.classList.remove('blink')
   notice.hidden = false
-  noticeUntil = game.elapsed + 2
+  if (promoted) animate(notice, 'blink')
+  noticeUntil = game.elapsed + (promoted ? .9 : 2)
 }
 
 function start() {
@@ -172,6 +176,9 @@ function start() {
   }
   sound.stopHit()
   game = startGame()
+  const outfit = SKINS[skin]
+  get('result-hero').src = images.get(outfit.id).src
+  get('result-outfit').textContent = 'Hugo ' + outfit.label
   previousBest = best
   hitTime = 0
   renderer.reset()
@@ -230,7 +237,7 @@ function update(dt, now) {
     hitTime = now
     sound.play('hit')
     show('impact')
-    saveResult(activeName, game.score)
+    saveResult(activeName, game.score, SKINS[skin].id)
   }
 }
 

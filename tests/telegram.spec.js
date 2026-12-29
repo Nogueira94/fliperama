@@ -79,7 +79,7 @@ test('um código inválido ou sessão ausente orienta a reabrir sem entrar como 
 test('voo pelo Telegram gira sem perder ponto, pausa e reenvia o mesmo run sem nome', async ({ page, hasTouch }) => {
   const runs = []
   const publicPosts = []
-  const scores = Array.from({ length: 10 }, (_, i) => ({ id: i + 1, name: 'Piloto ' + i, score: 10 - i }))
+  const scores = Array.from({ length: 10 }, (_, i) => ({ id: i + 1, name: 'Piloto ' + i, score: 10 - i, skin: 'mit' }))
   await page.addInitScript(() => {
     Object.defineProperty(window, 'localStorage', {
       get() { throw new DOMException('Storage disabled', 'SecurityError') },
@@ -94,7 +94,7 @@ test('voo pelo Telegram gira sem perder ponto, pausa e reenvia o mesmo run sem n
     const run = route.request().postDataJSON()
     runs.push(run)
     if (runs.length === 1) return route.fulfill({ status: 401, json: {} })
-    scores[9] = { id: 11, name, score: run.score }
+    scores[9] = { id: 11, name, score: run.score, skin: run.skin }
     return route.fulfill({ json: { id: 11, scores } })
   })
   await page.setViewportSize({ width: 390, height: 560 })
@@ -111,7 +111,7 @@ test('voo pelo Telegram gira sem perder ponto, pausa e reenvia o mesmo run sem n
   await inside(page, ['#logo', '#hero', '#telegram-player', '#play', '#sound', '#open-ranking'])
   await page.locator('#wardrobe').click()
   await inside(page, ['#gallery .panel', '#close', '#random'])
-  await page.locator('#close').click()
+  await page.getByRole('button', { name: '99 Táxi', exact: true }).click()
   if (hasTouch) await page.locator('#play').tap()
   else await page.locator('#play').click()
   for (let i = 0; i < 6; i++) {
@@ -144,12 +144,14 @@ test('voo pelo Telegram gira sem perder ponto, pausa e reenvia o mesmo run sem n
   await expect(page.locator('#save-status')).toContainText('Volte ao Telegram')
   await inside(page, ['#overlay .panel', '#home', '#again', '#retry', '#over-ranking'])
   await expect(page.locator('#points')).toHaveText('2')
-  expect(runs).toEqual([{ score: 2, run: expect.stringMatching(/^[a-f0-9]{32}$/) }])
+  await expect(page.locator('#result-outfit')).toHaveText('Hugo 99 Táxi')
+  expect(runs).toEqual([{ score: 2, run: expect.stringMatching(/^[a-f0-9]{32}$/), skin: 'taxi' }])
   await page.locator('#retry').click()
   await expect(page.locator('#save-status')).toContainText('Salvo!')
   expect(runs).toEqual([runs[0], runs[0]])
   await page.locator('#over-ranking').click()
   await expect(page.locator('#standings [aria-current] bdi')).toHaveText(name)
+  await expect(page.locator('#standings [aria-current] img')).toHaveAttribute('alt', 'Hugo 99 Táxi')
   await inside(page, ['#ranking .panel', '#close-ranking', '#refresh', '#standings li:last-child'])
   await page.locator('#close-ranking').click()
   await page.locator('#again').click()

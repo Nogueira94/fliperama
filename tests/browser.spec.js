@@ -74,16 +74,46 @@ test('galeria permite escolher o Marista, fechar e decolar pelo teclado', async 
   await state(page, 'playing')
 })
 
+test('Hugo 99 Táxi aparece no resultado e a miniatura acompanha o nome da pessoa no ranking', async ({ page }) => {
+  const runs = []
+  await page.route('**/api/scores', route => {
+    if (route.request().method() === 'POST') runs.push(route.request().postDataJSON())
+    return route.fulfill({ json: { id: runs.length, scores: runs.map((r, i) => ({ ...r, id: i + 1 })) } })
+  })
+  await page.locator('#player').fill('Lúcia')
+  for (const { id, label } of [{ id: 'taxi', label: '99 Táxi' }, { id: 'mago', label: 'Mago' }]) {
+    await page.locator('#wardrobe').click()
+    await page.getByRole('button', { name: label, exact: true }).click()
+    await expect(page.locator('#hero')).toHaveAttribute('alt', 'Hugo ' + label)
+    await page.locator('#play').click()
+    await tick(page, 1800)
+    await state(page, 'over')
+    await expect(page.locator('#result-outfit')).toHaveText('Hugo ' + label)
+    await expect(page.locator('#result-hero')).toHaveAttribute('src', new RegExp('/' + id + '\\.webp$'))
+    await expect(page.locator('#save-status')).toContainText('Salvo!')
+    await page.locator('#home').click()
+  }
+  await page.locator('#open-ranking').click()
+  await expect(page.locator('#standings bdi')).toHaveText(['Lúcia', 'Lúcia'])
+  await expect(page.locator('#standings img')).toHaveCount(2)
+  await expect(page.locator('#standings img').first()).toHaveAttribute('alt', 'Hugo 99 Táxi')
+  await expect(page.locator('#standings img').last()).toHaveAttribute('alt', 'Hugo Mago')
+  await expect(page.locator('#standings')).not.toContainText('99 Táxi')
+  await expect(page.locator('#standings img').first()).toHaveJSProperty('naturalWidth', 200)
+})
+
 test('voo, ponto, recorde, queda, reinício e volta ao menu', async ({ page, hasTouch }) => {
   await page.getByRole('button', { name: 'Jogar', exact: true }).click()
   await state(page, 'playing')
-  for (let i = 0; i < 3; i++) {
-    await tick(page, 640)
-    if (i === 1) await page.keyboard.press('Space')
-    else await screenTap(page, hasTouch)
-  }
+  // Two impulses clear the faster first pair, then there is room to fall
+  // to the ground before the next tower arrives.
+  await tick(page, 675)
+  await screenTap(page, hasTouch)
+  await tick(page, 650)
+  await page.keyboard.press('Space')
+  await tick(page, 595)
   await expect(page.locator('#score')).toHaveText('0')
-  await tick(page, 500)
+  await tick(page, 300)
   await expect(page.locator('#score')).toHaveText('1')
   await expect(page.locator('#best')).toHaveText('1')
   await tick(page, 1800)
@@ -241,7 +271,14 @@ test('uma partida chega ao nível 9, repete os cenários, salva para outro jogad
       level++
       await expect(page.locator('#level')).toHaveText('Nível ' + level)
       await expect(page.locator('#level-up')).toBeVisible()
-      await expect(page.locator('#level-up')).toHaveText(`Nível ${level} · ${scenes[level - 1].label}`)
+      const notice = page.locator('#level-up')
+      await expect(notice).toHaveText(level === 1 ? 'Nível 1 · Rio de Janeiro' : `Nível ${level}`)
+      await expect(page.locator('#level-badge')).toHaveAttribute('title', scenes[level - 1].label)
+      await expect(notice).toHaveCSS('animation-name', level === 1 ? 'none' : 'blink')
+      if (level > 1) {
+        await expect(notice).toHaveCSS('animation-iteration-count', '1')
+        await expect(notice).toHaveCSS('animation-duration', '0.16s')
+      }
       if (level === 2) {
         await page.keyboard.press('p')
         await expect(page.locator('#end-level')).toHaveText('2')
@@ -347,7 +384,9 @@ test('o MP3 toca uma vez na queda, é cortado no reinício e respeita o som desl
 })
 
 test('ranking vazio, atualização e dez posições em retrato e paisagem', async ({ page }) => {
-  const rows = Array.from({ length: 10 }, (_, i) => ({ id: i + 1, name: 'Piloto ' + (i + 1), score: 100 - i }))
+  const rows = Array.from({ length: 10 }, (_, i) => ({
+    id: i + 1, name: 'Piloto ' + (i + 1), score: 100 - i, skin: SKINS[i].id,
+  }))
   let scores = []
   await page.route('**/api/scores', route => route.fulfill({ json: { scores } }))
   await page.locator('#open-ranking').click()
@@ -355,12 +394,13 @@ test('ranking vazio, atualização e dez posições em retrato e paisagem', asyn
   scores = rows
   await page.locator('#refresh').click()
   await expect(page.locator('#standings li')).toHaveCount(10)
+  await expect(page.locator('#standings img')).toHaveCount(10)
   await expect(page.locator('#standings bdi')).toHaveText(rows.map(row => row.name))
   for (const [width, height] of [[320, 480], [390, 844], [568, 320], [844, 390], [1366, 768]]) {
     await page.setViewportSize({ width, height })
     await tick(page, 120)
     const visible = await page.evaluate(() => {
-      const controls = document.querySelectorAll('#close-ranking, #refresh, #standings li')
+      const controls = document.querySelectorAll('#close-ranking, #refresh, #standings li, #standings img')
       return [...controls].every(node => {
         const rect = node.getBoundingClientRect()
         return rect.left >= 0 && rect.top >= 0 && rect.right <= innerWidth && rect.bottom <= innerHeight
@@ -411,8 +451,8 @@ test('armazenamento bloqueado permite jogar e manter o recorde durante a visita'
   await page.locator('#next').click()
   await page.locator('#sound').click()
   await page.keyboard.press('Space')
-  for (let i = 0; i < 3; i++) {
-    await tick(page, 640)
+  for (const ms of [675, 650]) {
+    await tick(page, ms)
     await page.keyboard.press('Space')
   }
   await tick(page, 2150)

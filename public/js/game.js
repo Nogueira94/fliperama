@@ -10,20 +10,20 @@ export const RULES = Object.freeze({
   heroSize: 60,
   radius: 21,
   startY: 315,
-  speed: 158,
-  maxSpeed: 212,
+  speed: 182,
+  maxSpeed: 232,
   gatesPerLevel: 5,
-  initialGap: 224,
-  gapStep: 6,
-  minGap: 176,
-  spacing: 273,
-  minSpacing: 248,
-  maxShift: 86,
+  initialGap: 182,
+  gapStep: 5,
+  minGap: 142,
+  spacing: 272,
+  minSpacing: 265,
+  maxShift: 72,
   gateWidth: 88,
   headHeight: 72,
   minTower: 108,
   firstGate: 297,
-  hardestAt: 32,
+  hardestAt: 25,
 })
 
 export const RIVALS = ['Claude', 'Gemini', 'ChatGPT', 'Grok', 'Copilot', 'DeepSeek']
@@ -63,7 +63,7 @@ function nextGate(game, previous) {
   // Sample only the reachable band. Even at full speed the shift is smaller
   // than the usable gap, leaving room to correct after clearing a pair.
   const center = previous?.center ?? RULES.startY
-  const delta = previous ? mix(65, RULES.maxShift, t) : 25
+  const delta = previous ? mix(68, RULES.maxShift, t) : 25
   const low = Math.max(margin, center - delta)
   const high = Math.min(RULES.floor - margin, center + delta)
   return {

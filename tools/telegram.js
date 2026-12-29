@@ -58,7 +58,7 @@ export async function botRequest(token, method, params, send = fetch) {
 function isCommand(message, username) {
   if (!Number.isSafeInteger(message?.chat?.id) || message.from?.is_bot || typeof message.text !== 'string' ||
       !['private', 'group', 'supergroup'].includes(message.chat.type)) return false
-  const command = /^\/(?:start|jogar)(?:@(\w+))?(?:\s|$)/i.exec(message.text)
+  const command = /^\/hugatto(?:@(\w+))?(?:\s|$)/i.exec(message.text)
   return command && (!command[1] || command[1].toLowerCase() === username)
 }
 
@@ -80,7 +80,7 @@ export function telegram(config, directory, board, { send, now } = {}) {
         return
       }
     } catch { /* Do not log a request, a launch URL or a Bot API response. */ }
-    await reply({ show_alert: true, text: 'Não foi possível abrir o Hugatto. Envie /jogar e tente novamente.' })
+    await reply({ show_alert: true, text: 'Não foi possível abrir o Hugatto. Envie /hugatto e tente novamente.' })
   }
 
   async function webhook(req, res) {

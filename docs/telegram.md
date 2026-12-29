@@ -1,12 +1,13 @@
 # Hugatto no Telegram
 
-Abra o [@fliperamagamesbot](https://t.me/fliperamagamesbot), envie `/start` ou `/jogar` e toque em **Jogar**. Em um grupo com o bot, envie `/jogar@fliperamagamesbot`. Cada pessoa que toca no botão recebe uma entrada própria para o mesmo jogo em [hugatto.dibre.fun](https://hugatto.dibre.fun/).
+Abra o [@fliperamagamesbot](https://t.me/fliperamagamesbot), envie `/hugatto` e toque em **Jogar**. Em um grupo com o bot, envie `/hugatto@fliperamagamesbot`. Cada pessoa que toca no botão recebe uma entrada própria para o mesmo jogo em [hugatto.dibre.fun](https://hugatto.dibre.fun/).
 
 ## Cadastrar o jogo
 
 1. Em [@BotFather](https://t.me/BotFather), crie o bot com `/newbot` se necessário. Guarde o token no servidor e permita que o bot entre em grupos.
 2. Envie `/newgame`, escolha o bot e siga as instruções da [Gaming Platform](https://core.telegram.org/bots/games). Use **Hugatto**, uma descrição que mencione o ranking público e a [capa de 640 × 360](hugatto-telegram.png). O GIF é opcional.
 3. Use o nome curto exato confirmado pelo BotFather. Para este jogo é `hugatto`. A abertura usa [sendGame](https://core.telegram.org/bots/api#sendgame) e [answerCallbackQuery](https://core.telegram.org/bots/api#answercallbackquery), sem SDK de Mini Apps, modo inline ou placar nativo do Telegram.
+4. No menu de comandos, cadastre `hugatto - Jogar Hugatto` com `/setcommands` ou [setMyCommands](https://core.telegram.org/bots/api#setmycommands). Somente `/hugatto` envia este jogo. Se o Telegram mostrar **Iniciar** no primeiro acesso, envie `/hugatto` depois de abrir a conversa.
 
 ## Configurar o servidor
 
@@ -42,18 +43,19 @@ Os dois comandos consultam [getWebhookInfo](https://core.telegram.org/bots/api#g
 - O primeiro botão tem `callback_game: {}`. Para o jogo esperado, o servidor usa `callback_query.from`, responde com `cache_time: 0` e abre `/telegram#code=…`. O [fragmento](https://developer.mozilla.org/en-US/docs/Web/URI/Reference/Fragment) fica fora das requisições HTTP. O cliente o remove do histórico antes de trocar o código por POST. Não registre corpos de requisições, cookies nem URLs de lançamento em ferramentas de diagnóstico.
 - O código aleatório de 32 bytes vale 90 segundos e é consumido uma única vez por `POST /api/telegram/session`. O cookie tem `HttpOnly`, `Secure`, `SameSite=Strict`, `Path=/api/telegram` e duração de 12 horas. `GET /api/telegram/session` confirma o nome após a troca e nos recarregamentos. A página de entrada e as respostas das APIs usam `Cache-Control: no-store`.
 - `/data/telegram.sqlite` guarda hashes de códigos e cookies, ID e nome do jogador e recibos de updates. A validade é verificada a cada uso e as entradas vencidas são limpas no acesso, no máximo uma vez por minuto. Mantenha esse arquivo privado e fora do backup do placar.
-- `POST /api/telegram/scores` recebe `score` e `run` e usa exclusivamente o nome da sessão. Uma sessão ausente ou expirada retorna 401. Volte ao botão **Jogar** no Telegram. Enquanto o resultado continuar aberto, **Tentar enviar de novo** mantém o mesmo `run`.
+- `POST /api/telegram/scores` recebe `score`, `run` e o identificador `skin` do Hugo usado. O nome vem exclusivamente da sessão. Uma sessão ausente ou expirada retorna 401. Volte ao botão **Jogar** no Telegram. Enquanto o resultado continuar aberto, **Tentar enviar de novo** mantém os dados da mesma partida.
 - Os dois acessos gravam em `scores.sqlite` e leem `GET /api/scores`. O placar público ordena por pontos e depois pela ordem de gravação. Os IDs nessa resposta identificam partidas. Nomes livres na web podem coincidir com nomes do Telegram. Ambos os clientes calculam seus pontos.
 
 ## Verificação
 
-Rode `npm test` e `npm run test:browser`. O teste com `BASE_URL` simula os envios e as sessões do Telegram. Na verificação manual, envie `/start` em privado e `/jogar@fliperamagamesbot` no grupo. Peça a outra pessoa que pressione **Jogar** na mesma mensagem. Confira o nome na abertura, gire o aparelho no meio do voo, pause, abra os diálogos e jogue outra partida. Confira a posição no ranking web se a partida ficar no top 10.
+Rode `npm test` e `npm run test:browser`. O teste com `BASE_URL` simula os envios e as sessões do Telegram. Na verificação manual, envie `/hugatto` em privado e `/hugatto@fliperamagamesbot` no grupo. Peça a outra pessoa que pressione **Jogar** na mesma mensagem. Confira o nome na abertura, gire o aparelho no meio do voo, pause, abra os diálogos e jogue outra partida. Confira o nome da pessoa e a miniatura do Hugo no ranking web se a partida ficar no top 10.
 
 | Ambiente | Verificação |
 | --- | --- |
 | Node e SQLite locais | Bot API simulada com privado, grupos, repetição, expiração, nome e ranking compartilhado |
 | Chromium, Firefox e WebKit no Playwright | Toque e tamanhos emulados, rotação, margem superior, teclado virtual, reenvio e armazenamento bloqueado |
 | HTTPS local com Bot API simulada | Cookie real, recarregamento, partida e leitura pelo acesso web nos três motores |
+| Telegram em produção | Funcionamento confirmado pelo responsável pelo jogo em 29/12/2026, sem identificação do aplicativo ou tipo de conversa |
 | Telegram Android | Pendente de teste no aplicativo |
 | Telegram iOS | Pendente de teste no aplicativo |
 | Telegram Desktop | Pendente de teste no aplicativo |

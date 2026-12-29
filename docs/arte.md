@@ -11,7 +11,7 @@ Os trajes publicados são conversões diretas dos PNGs para WebP de 200 × 200 c
 | Arsenal | `1798500751358.png` | [arsenal.webp](../public/assets/arsenal.webp) |
 | Marista | `1798500925246.png` | [marista.webp](../public/assets/marista.webp) |
 | Mago | `1798501043228.png` | [mago.webp](../public/assets/mago.webp) |
-| Taxista | `1798501127902.png` | [taxi.webp](../public/assets/taxi.webp) |
+| 99 Táxi | `1798501127902.png` | [taxi.webp](../public/assets/taxi.webp) |
 | Motorola | `1798501174958.png` | [motorola.webp](../public/assets/motorola.webp) |
 | MIT | `1798501347353.png` | [mit.webp](../public/assets/mit.webp) |
 | Itaú | `1798501411860.png` | [itau.webp](../public/assets/itau.webp) |

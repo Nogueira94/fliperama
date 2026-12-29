@@ -1,4 +1,5 @@
 import { playerName, validScore, TOP } from './score-rules.js'
+import { skinById } from './skins.js'
 import { reopen, viaTelegram } from './telegram.js'
 
 const get = id => document.getElementById(id)
@@ -46,7 +47,15 @@ function render(scores) {
     name.textContent = row.name
     points.textContent = row.score
     if (row.id === savedId) item.setAttribute('aria-current', 'true')
-    item.append(place, name, points)
+    item.append(place)
+    const skin = skinById(row.skin)
+    if (skin) {
+      const image = new Image()
+      image.src = `assets/${skin.id}.webp`
+      image.alt = 'Hugo ' + skin.label
+      item.append(image)
+    }
+    item.append(name, points)
     list.append(item)
   }
   list.hidden = !scores.length
@@ -87,10 +96,11 @@ async function send(entry) {
   }
 }
 
-export function saveResult(name, score) {
+export function saveResult(name, score, skin) {
   const bytes = crypto.getRandomValues(new Uint8Array(16))
   const run = Array.from(bytes, n => n.toString(16).padStart(2, '0')).join('')
-  currentRun = viaTelegram ? { score, run } : { name, score, run }
+  currentRun = { score, run, skin }
+  if (!viaTelegram) currentRun.name = name
   savedId = null
   send(currentRun)
 }

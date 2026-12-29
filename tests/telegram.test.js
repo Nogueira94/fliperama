@@ -99,7 +99,7 @@ test('configuração opcional, origem HTTPS fixa e isolamento do jogo web', asyn
 
 test('o webhook exige POST, segredo exato e JSON limitado antes de chamar a Bot API', async t => {
   const { request, calls } = await fixture(t)
-  const update = { update_id: 5, message: message('/jogar') }
+  const update = { update_id: 5, message: message('/hugatto') }
   assert.equal((await request(webhook)).status, 405)
   assert.equal((await request(webhook, update)).status, 403)
   assert.equal((await request(webhook, update, { 'X-Telegram-Bot-Api-Secret-Token': 'secret_for_local_testz' })).status, 403)
@@ -112,18 +112,21 @@ test('o webhook exige POST, segredo exato e JSON limitado antes de chamar a Bot 
 
 test('sendGame em privado, grupo e tópico, com deduplicação concorrente e após reinício', async t => {
   const { calls, update, start } = await fixture(t)
-  const msg = { update_id: 42, message: message('/start campanha') }
+  const msg = { update_id: 42, message: message('/hugatto') }
   const results = await Promise.all([update(msg), update(msg), update(msg)])
   assert.ok(results.every(response => response.status === 200))
   await start()
   await update(msg)
-  await update({ message: message('/jogar@HugattoTestBot', 'group') })
-  await update({ message: { ...message('/START@hugattotestbot', 'supergroup'), is_topic_message: true, message_thread_id: 9 } })
-  for (const command of ['/jogar@outro_bot', '/starta', 'oi /jogar', '/outro']) {
+  await update({ message: message('/hugatto@HugattoTestBot', 'group') })
+  await update({ message: { ...message('/HUGATTO@hugattotestbot', 'supergroup'), is_topic_message: true, message_thread_id: 9 } })
+  for (const command of ['/start', '/start campanha', '/jogar', '/hugatto2', 'oi /hugatto', '/outro']) {
+    await update({ message: message(command) })
+  }
+  for (const command of ['/start@HugattoTestBot', '/jogar@HugattoTestBot', '/hugatto@outro_bot']) {
     await update({ message: message(command, 'group') })
   }
-  await update({ message: message('/jogar', 'channel') })
-  await update({ message: { ...message('/jogar'), from: { is_bot: true } } })
+  await update({ message: message('/hugatto', 'channel') })
+  await update({ message: { ...message('/hugatto'), from: { is_bot: true } } })
   const params = {
     chat_id: 22, game_short_name: config.TELEGRAM_GAME_SHORT_NAME,
     reply_markup: { inline_keyboard: [[{ text: 'Jogar', callback_game: {} }]] },
@@ -142,7 +145,7 @@ test('erros de lançamento respondem no próprio callback e nunca devolvem a URL
     assert.equal((await update({ callback_query: query })).status, 200)
     const { method, params } = calls.at(-1)
     assert.equal(method, 'answerCallbackQuery')
-    assert.match(params.text, /jogar/)
+    assert.match(params.text, /\/hugatto/)
     assert.deepEqual(params, { callback_query_id: query.id, cache_time: 0, show_alert: true, text: params.text })
   }
   client.failure = () => {
@@ -195,9 +198,9 @@ test('um código opaco só pode ser trocado uma vez, expira e nunca é uma sess�
 
 test('o jogador do callback sem username entra no mesmo ranking web, com desempate e run idempotente', async t => {
   const { request, launch, directory } = await fixture(t)
-  const browser = { name: 'Web', score: 18 }
+  const browser = { name: 'Web', score: 18, skin: 'mago' }
   assert.equal((await request('/api/scores', browser)).status, 201)
-  const entry = { run: 'a'.repeat(32), score: 18 }
+  const entry = { run: 'a'.repeat(32), score: 18, skin: 'taxi' }
   assert.equal((await request(scores, entry)).status, 401)
   const result = await request(session, { code: await launch() })
   const auth = { Cookie: result.headers.get('set-cookie').split(';')[0] }
@@ -206,21 +209,23 @@ test('o jogador do callback sem username entra no mesmo ranking web, com desempa
     assert.equal((await request(scores, invalid, auth)).status, 400)
   }
   assert.equal((await request(scores, entry, { ...auth, 'Sec-Fetch-Site': 'cross-site' })).status, 403)
+  assert.equal((await request(scores, { ...entry, skin: 'desconhecido' }, auth)).status, 400)
   const first = await request(scores, { ...entry, name: 'Forjado', user_id: 42 }, auth)
   assert.equal(first.status, 201)
   const retry = await request(scores, entry, auth)
   assert.equal(retry.status, 200)
   assert.deepEqual(await retry.json(), await first.json())
   assert.equal((await request(scores, { ...entry, score: 22 }, auth)).status, 409)
+  assert.equal((await request(scores, { ...entry, skin: 'hugo' }, auth)).status, 409)
   assert.equal((await request('/api/scores', { ...browser, run: entry.run })).status, 409)
-  assert.equal((await request(scores, { ...entry, run: 'b'.repeat(32), score: 22 }, auth)).status, 201)
+  assert.equal((await request(scores, { ...entry, run: 'b'.repeat(32), score: 22, skin: 'mit' }, auth)).status, 201)
   for (let i = 0; i < 10; i++) await request('/api/scores', { name: 'Visitante', score: i })
   const data = await (await request('/api/scores')).json()
   assert.equal(data.scores.length, 10)
   assert.deepEqual(data.scores.slice(0, 3), [
-    { id: 3, name: "João D'Ávila", score: 22 },
+    { id: 3, name: "João D'Ávila", score: 22, skin: 'mit' },
     { id: 1, ...browser },
-    { id: 2, name: "João D'Ávila", score: 18 },
+    { id: 2, name: "João D'Ávila", score: 18, skin: 'taxi' },
   ])
   assert.equal((await readFile(join(directory, 'scores.sqlite'))).includes('tickets'), false)
 })

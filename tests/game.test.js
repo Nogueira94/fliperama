@@ -143,7 +143,7 @@ test('cada quinto par completo troca o cenário e estreita o próximo vão, incl
     const gate = game.gates.find(g => !g.passed)
     if (i % 5 === 0) levels.push([game.level, sceneForLevel(game.level).id, gate.gap])
     assert.equal(gate.gap, original[i])
-    assert.equal(gate.gap, Math.max(176, 224 - 6 * Math.floor(i / 5)))
+    assert.equal(gate.gap, Math.max(142, 182 - 5 * Math.floor(i / 5)))
     game.distance = gate.x + RULES.gateWidth / 2 + RULES.radius - 2
     game.y = gate.center
     game.vy = 0
@@ -157,9 +157,9 @@ test('cada quinto par completo troca o cenário e estreita o próximo vão, incl
     assert.equal(game.levelStart, distance)
   }
   assert.deepEqual(levels, [
-    [1, 'rio', 224], [2, 'unb', 218], [3, 'itau', 212], [4, 'maracana', 206],
-    [5, 'hugos-mansion', 200], [6, 'quarto', 194], [7, 'podcast', 188],
-    [8, 'rio', 182], [9, 'unb', 176], [10, 'itau', 176],
+    [1, 'rio', 182], [2, 'unb', 177], [3, 'itau', 172], [4, 'maracana', 167],
+    [5, 'hugos-mansion', 162], [6, 'quarto', 157], [7, 'podcast', 152],
+    [8, 'rio', 147], [9, 'unb', 142], [10, 'itau', 142],
   ])
   const fresh = startGame()
   assert.equal(fresh.level, 1)

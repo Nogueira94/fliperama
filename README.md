@@ -2,7 +2,7 @@
 
 **[Jogar em hugatto.dibre.fun](https://hugatto.dibre.fun/)**
 
-No [@fliperamagamesbot](https://t.me/fliperamagamesbot), envie `/jogar` ou `/start` e toque em **Jogar**. Em grupos, use `/jogar@fliperamagamesbot`. O Telegram e a página web compartilham o mesmo jogo e as mesmas 10 melhores partidas.
+No [@fliperamagamesbot](https://t.me/fliperamagamesbot), envie `/hugatto` e toque em **Jogar**. Em grupos, use `/hugatto@fliperamagamesbot`. O Telegram e a página web compartilham o mesmo jogo e as mesmas 10 melhores partidas.
 
 Escolha o Hugo e passe entre as torres. Cada par ultrapassado por inteiro vale um ponto. A cada cinco pontos, você sobe um nível. Bater em uma torre ou no chão encerra a partida e toca o **Hello Moto** se o som estiver ligado.
 
@@ -19,25 +19,27 @@ Escolha o Hugo e passe entre as torres. Cada par ultrapassado por inteiro vale u
 
 ## Níveis e cenários
 
-O aviso na base da tela mostra o novo nível e o cenário por dois segundos. A bandeira no alto indica o nível durante todo o voo. A abertura perde 6 unidades por nível até chegar a 176. A sequência de cenários recomeça a cada sete níveis, sem reiniciar a dificuldade.
+O voo começa com o aviso **Nível 1 · Rio de Janeiro**. A cada mudança de nível, o texto na base da tela pisca uma vez em 160 ms. A opção de reduzir movimento do sistema desativa a piscada. A bandeira no alto indica o nível durante todo o voo. A abertura perde 5 unidades por nível até chegar a 142. A sequência de cenários recomeça a cada sete níveis, sem reiniciar a dificuldade.
 
 | Nível | Pontos | Cenário | Abertura |
 | --- | --- | --- | --- |
-| 1 | 0–4 | Rio de Janeiro | 224 |
-| 2 | 5–9 | UnB | 218 |
-| 3 | 10–14 | Itaú | 212 |
-| 4 | 15–19 | Maracanã | 206 |
-| 5 | 20–24 | Mansão do Hugo | 200 |
-| 6 | 25–29 | Quarto | 194 |
-| 7 | 30–34 | Podcast | 188 |
-| 8 | 35–39 | Rio de Janeiro | 182 |
-| 9 em diante | 40 ou mais | UnB, Itaú e assim por diante | 176 |
+| 1 | 0–4 | Rio de Janeiro | 182 |
+| 2 | 5–9 | UnB | 177 |
+| 3 | 10–14 | Itaú | 172 |
+| 4 | 15–19 | Maracanã | 167 |
+| 5 | 20–24 | Mansão do Hugo | 162 |
+| 6 | 25–29 | Quarto | 157 |
+| 7 | 30–34 | Podcast | 152 |
+| 8 | 35–39 | Rio de Janeiro | 147 |
+| 9 em diante | 40 ou mais | UnB, Itaú e assim por diante | 142 |
 
 Cada torre recebe a abertura correspondente à pontuação com que o Hugo vai se aproximar dela. Aberturas já visíveis permanecem estáveis ao avançar de nível ou girar a tela. Cada partida começa no Rio, no nível 1.
 
 ## Placar compartilhado
 
 O servidor guarda cada partida concluída, inclusive com zero pontos. O ranking mostra as **10 melhores partidas** em ordem decrescente. Em caso de empate, aparece primeiro a que foi registrada antes. Um nome pode aparecer várias vezes. Ao pausar e sair pela casinha, a partida é abandonada sem envio.
+
+O resultado mostra o Hugo usado naquele voo. No ranking, a miniatura do personagem aparece ao lado do nome da pessoa. Trocar de traje não altera partidas anteriores. A API aceita o campo `skin` com um dos [identificadores de traje](public/js/skins.js). Partidas antigas sem essa informação continuam legíveis e não recebem uma miniatura inventada.
 
 O nome deve começar com letra ou número e pode ter até 20 caracteres. Aceita acentos, espaços, ponto, apóstrofo, hífen e sublinhado. O servidor só aceita pontuações inteiras de 0 a 99.999. A sessão do Telegram autentica a origem do nome. O navegador continua aceitando apelidos livres, então podem aparecer nomes iguais. Nos dois casos, a pontuação é calculada no cliente.
 
@@ -83,9 +85,9 @@ O banco do Docker fica em `/data/scores.sqlite` no volume nomeado `hugatto_score
 | Parâmetros | Efeito |
 | --- | --- |
 | `gravity`, `impulse`, `terminalSpeed` | Aceleração para baixo, velocidade inicial de cada impulso e limite de queda, em unidades por segundo² ou por segundo. |
-| `speed`, `maxSpeed`, `hardestAt` | Velocidade horizontal de 158 a 212 unidades/s, com limite aos 32 pontos. |
+| `speed`, `maxSpeed`, `hardestAt` | Velocidade horizontal de 182 a 232 unidades/s, com limite aos 25 pontos. |
 | `gatesPerLevel`, `initialGap`, `gapStep`, `minGap` | Pares por nível, abertura inicial, redução por nível e limite inferior. |
-| `maxShift` | O centro muda no máximo 86 unidades entre pares. |
+| `maxShift` | O centro muda no máximo 72 unidades entre pares. |
 | `spacing`, `minSpacing`, `minTower` | Distâncias entre os centros dos pares e altura mínima de cada torre. |
 | `heroSize`, `radius` | Tamanho visual de 60 e colisão circular de raio 21, comum a todos os trajes. |
 

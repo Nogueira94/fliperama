@@ -3,6 +3,7 @@ import { readdir, readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { join, relative, sep } from 'node:path'
 import { playerName, validScore, TOP } from '../public/js/score-rules.js'
+import { skinById } from '../public/js/skins.js'
 
 const site = new URL(process.argv[2] ?? 'https://hugatto.dibre.fun/')
 const options = () => ({ signal: AbortSignal.timeout(10000), redirect: 'error' })
@@ -51,6 +52,7 @@ const { scores } = await response.json()
 assert.ok(Array.isArray(scores) && scores.length <= TOP)
 for (const [i, row] of scores.entries()) {
   assert.ok(playerName(row.name) && validScore(row.score))
+  assert.ok(row.skin === undefined || skinById(row.skin))
   assert.ok(i === 0 || scores[i - 1].score >= row.score)
 }
 console.log(`${site.href} — ${total} arquivos idênticos. Banco e configuração privados. Ranking verificado sem enviar partidas.`)

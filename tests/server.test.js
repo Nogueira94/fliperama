@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { mkdtemp, rm, stat, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
+import sqlite from 'node-sqlite3-wasm'
 import { MAX_NAME, MAX_SCORE } from '../public/js/score-rules.js'
+import { SKINS } from '../public/js/skins.js'
 
 async function fixture(t) {
   const root = await mkdtemp(join(tmpdir(), 'hugatto-'))
@@ -76,6 +78,36 @@ test('reenvio da mesma partida é idempotente e partidas distintas com o mesmo n
   const { scores } = await (await get()).json()
   assert.equal(scores.length, 2)
   assert.ok(scores.every(row => row.score === 0 && !('run' in row)))
+})
+
+test('migração preserva partidas antigas e guarda o Hugo de cada voo, inclusive no reenvio', async t => {
+  const { directory, start } = await fixture(t)
+  await mkdir(directory)
+  const old = new sqlite.Database(join(directory, 'scores.sqlite'))
+  old.exec(`CREATE TABLE scores (
+    id INTEGER PRIMARY KEY, run TEXT UNIQUE, name TEXT NOT NULL, score INTEGER NOT NULL
+  ) STRICT; INSERT INTO scores(id, name, score) VALUES (10, 'Veterana', 99);`)
+  old.close()
+  const { get, post } = await start()
+  const previous = { id: 10, name: 'Veterana', score: 99 }
+  assert.deepEqual(await (await get()).json(), { scores: [previous] })
+  for (const skin of [null, 1, [], 'inexistente', 'taxi.webp', '../taxi', '<img>']) {
+    assert.equal((await post({ name: 'André', score: 0, skin })).status, 400)
+  }
+  for (const [i, { id: skin }] of SKINS.entries()) {
+    const entry = { name: 'André', score: i, skin, run: i.toString(16).padStart(32, '0') }
+    const saved = await post(entry)
+    assert.equal(saved.status, 201)
+    const data = await saved.json()
+    assert.deepEqual(data.scores[1], { id: i + 11, name: 'André', score: i, skin })
+    assert.deepEqual(await (await post(entry)).json(), data)
+    assert.equal((await post({ ...entry, skin: SKINS[(i + 1) % SKINS.length].id })).status, 409)
+  }
+  const restarted = await start()
+  const { scores } = await (await restarted.get()).json()
+  assert.deepEqual(scores[0], previous)
+  assert.equal(scores.length, 10)
+  assert.deepEqual(scores.slice(1).map(row => row.skin), SKINS.slice(-9).reverse().map(s => s.id))
 })
 
 test('a API rejeita dados inválidos, corpos grandes e métodos indevidos sem gravar', async t => {
