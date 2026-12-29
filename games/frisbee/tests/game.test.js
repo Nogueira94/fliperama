@@ -30,8 +30,35 @@ function launch(game) {
   assert.equal(speech(game).speaker.id, game.launcher)
 }
 
-test('os dois marcadores cruzam o centro nos dois sentidos', () => {
-  assert.deepEqual([0, 66, 132, 198, 264].map(marker), [0, .5, 1, .5, 0])
+test('velocidade e ângulo percorrem a barra em 550 ms por sentido', () => {
+  assert.deepEqual([0, 33, 66, 99, 132].map(marker), [0, .5, 1, .5, 0])
+  const game = match('bobeto', pairs)
+  for (const phase of ['speed', 'angle']) {
+    assert.equal(game.phase, phase)
+    for (let i = 0; i < HZ * .55; i++) tick(game)
+    close(game[phase], 1)
+    confirm(game)
+  }
+})
+
+test('o avião percorre a mesma curva 25% mais rápido sem sair do campo', () => {
+  for (const id of ['bobeto', 'rotario']) {
+    for (const speed of [0, .5, 1]) for (const angle of [0, .5, 1]) {
+      const field = release(id, speed, angle)
+      const velocity = 300 + speed * 70
+      const radians = (7.5 + angle * 6) * Math.PI / 180
+      const vy = velocity * Math.sin(radians)
+      // Flight time and range before the 25% increase, with gravity of 10.
+      const time = (vy + Math.sqrt(vy ** 2 + 20 * (field.origin.y - PLANE_RADIUS))) / 10
+      const landing = field.origin.x + velocity * Math.cos(radians) * time
+      close(Math.hypot(field.plane.vx, field.plane.vy), velocity * 1.25)
+      while (field.points === undefined) step(field, 0)
+      assert.equal(field.tick, Math.ceil(time * HZ / 1.25))
+      assert.ok(Math.abs(field.plane.x - landing) < field.plane.vx / HZ)
+      assert.equal(field.plane.y, PLANE_RADIUS)
+      assert.ok(field.plane.x < FIELD)
+    }
+  }
 })
 
 test('as cinco poses da folha de arremesso soltam o avião apenas no quarto quadro', () => {
@@ -133,7 +160,7 @@ for (const launcher of ['bobeto', 'rotario']) {
         assert.equal(speech(game), undefined)
       } else {
         assert.equal(game.phase, 'outcome')
-        assert.equal(game.total, 350)
+        assert.equal(game.total, 150)
         assert.equal(speech(game).speaker.id, receiver.id)
         assert.equal(speech(game).text, 'sentado ponte e vc')
       }
@@ -152,23 +179,23 @@ test('a mesma altura fica ao alcance de Bobeto e acima de Rotário', () => {
 // These run without moving the plane or the players from their initial positions.
 const routes = {
   bobeto: [
-    [RIGHT, 250, 498, RIGHT, 150], [RIGHT, 220, 493, RIGHT | DIVE, 200],
-    [RIGHT, 320, 498, LEFT, 250], [RIGHT, 330, 493, LEFT | DIVE, 300],
-    [RIGHT, 215, 478, RIGHT | HIGH, 350],
+    [RIGHT, 130, 1131, RIGHT, 200], [RIGHT, 175, 1200, RIGHT | DIVE, 300],
+    [RIGHT, 300, 1193, LEFT, 250], [RIGHT, 310, 1215, LEFT | DIVE, 350],
+    [0, 0, 1028, RIGHT | HIGH, 150],
   ],
   rotario: [
-    [LEFT, 220, 445, RIGHT, 150], [LEFT, 230, 455, RIGHT | DIVE, 200],
-    [RIGHT, 225, 445, LEFT, 250], [RIGHT, 245, 440, LEFT | DIVE, 300],
-    [LEFT, 185, 415, LEFT | HIGH, 350],
+    [LEFT, 25, 1077, RIGHT, 200], [0, 0, 1112, RIGHT | DIVE, 300],
+    [RIGHT, 90, 1085, LEFT, 250], [RIGHT, 130, 1108, LEFT | DIVE, 350],
+    [0, 0, 850, LEFT | HIGH, 150],
   ],
 }
 
 function play(game, route) {
-  const [approach, stop, start, action, expected] = route
+  const [approach, duration, start, action, expected] = route
   launch(game)
   while (game.phase === 'flight') {
     const t = game.field.tick
-    tick(game, t < 180 ? 0 : t < stop ? approach : t < start ? 0 : action)
+    tick(game, t >= start ? action : t >= 600 && t < 600 + duration ? approach : 0)
   }
   assert.equal(game.field.points, expected)
 }
@@ -181,6 +208,10 @@ test('os dois receptores conseguem as cinco recepções, com uma categoria por j
       assert.equal(game.total, plan.at(-1))
       assert.equal(game.results.length, 1)
       assert.equal(speech(game).text, 'nada mein, so paguei o uber')
+      const { receiver } = game.field
+      const view = framing(game.field, 320, 500)
+      assert.ok(view.x(receiver.left) >= 0)
+      assert.ok(view.x(receiver.left + receiver.width * receiver.scale) <= 320)
       for (let i = 0; i < 80; i++) tick(game, DIVE)
       assert.equal(game.total, plan.at(-1))
     }
@@ -196,15 +227,15 @@ test('três tentativas fixam quem lança, incluem a falha e são reproduzíveis 
     launch(game)
     while (game.phase === 'flight') tick(game)
     assert.equal(game.number, 2)
-    assert.equal(game.total, 150)
+    assert.equal(game.total, 200)
     assert.equal(speech(game), undefined)
     while (game.phase === 'outcome') tick(game)
     play(game, plans[4])
     while (game.phase === 'outcome') tick(game)
     assert.equal(game.phase, 'result')
-    assert.deepEqual(game.results, [150, 0, 350])
-    assert.equal(game.total, 500)
-    assert.equal(replay(game), 500)
+    assert.deepEqual(game.results, [200, 0, 150])
+    assert.equal(game.total, 350)
+    assert.equal(replay(game), 350)
   }
 })
 
@@ -228,14 +259,14 @@ test('um novo par participa do sorteio e o emoji é escolhido uma só vez na rec
   assert.equal(draws, 2)
 })
 
-test('o mapa independe da câmera e cobre desde o chão até o ápice do voo mais alto', () => {
+test('a câmera acompanha o avião até no voo mais alto e o mapa independe do enquadramento', () => {
   const field = release('bobeto', 1, 1)
   for (const [w, h] of [[1366, 508], [390, 540], [844, 240]]) {
     assert.ok(mapPoint(w, h, 0, 0).x >= 0)
     assert.ok(mapPoint(w, h, FIELD, 0).x <= w)
     assert.ok(mapPoint(w, h, 0, CEILING).y > 0)
   }
-  let outside = 0
+  const previous = new Map()
   while (field.points === undefined) {
     step(field, 0)
     const { x, y } = field.plane
@@ -244,10 +275,13 @@ test('o mapa independe da câmera e cobre desde o chão até o ápice do voo mai
     assert.ok(y <= CEILING)
     for (const [w, h] of [[1366, 508], [390, 540], [844, 240]]) {
       const view = framing(field, w, h)
-      if (view.x(x) < 0 || view.x(x) > w || view.y(y) < 0) outside++
+      const margin = 20 * view.scale
+      assert.ok(view.x(x) >= margin && view.x(x) <= w - margin)
+      assert.ok(view.y(y) >= margin && view.y(y) < h)
+      assert.ok(view.scroll >= (previous.get(w) ?? -Infinity) - 1e-8)
+      previous.set(w, view.scroll)
       assert.deepEqual(field.plane, snapshot)
       assert.deepEqual(mapPoint(600, 60, x, y), actual)
     }
   }
-  assert.ok(outside > 0)
 })
