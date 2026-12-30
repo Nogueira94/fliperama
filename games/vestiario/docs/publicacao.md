@@ -4,4 +4,6 @@ Siga a [migração e reversão do Fliperama](../../../docs/publicacao.md). O ser
 
 O [Caddy](../../../Caddyfile.fliperama) encaminha `vestiario.fliperama.fun` e o alias `vestiario.dibre.fun` para `vestiario:8080` e bloqueia o webhook interno. O [bot](../../../docs/telegram.md) encaminha comandos e callbacks com autenticação. O [Terraform](../../../infra/terraform/dns/README.md) instala a release por digest e gerencia os dois registros via apply manual.
 
+O multiplayer usa WebSocket no mesmo domínio e porta. O `reverse_proxy` do Caddy já repassa essa conexão, sem configuração nova. Reiniciar o serviço encerra as partidas online em andamento.
+
 Após publicação autorizada, rode `npm run verify:vestiario -- https://vestiario.fliperama.fun` e confira o [fluxo no Telegram](telegram.md).

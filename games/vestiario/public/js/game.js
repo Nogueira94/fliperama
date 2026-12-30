@@ -27,12 +27,29 @@ function newPlayer(side) {
   }
 }
 
+/* A partida online roda no servidor e cada aparelho a adianta por conta própria. As listas abaixo dizem o que viaja
+   pela rede, sempre na mesma ordem. */
+const WORLD = ['time', 'golden', 'phaseT', 'squeeze', 'stuckT', 'stuckX', 'stuckY', 'lastScorer', 'seed']
+const BALL = ['x', 'y', 'vx', 'vy', 'rot', 'spin', 'fire', 'free']
+const PLAYER = [
+  'x', 'y', 'vx', 'vy', 'onGround', 'kickT', 'kickCd', 'kickHit', 'superOn', 'superT', 'energy',
+  'contact', 'walk', 'squash', 'touchCd', 'jumpHeld', 'kickHeld', 'superHeld',
+]
+const pack = (from, keys) =>
+  keys.map(k => (typeof from[k] === 'number' ? Math.round(from[k] * 1e4) / 1e4 : +from[k]))
+const unpack = (to, keys, values) =>
+  keys.forEach((k, i) => {
+    to[k] = typeof to[k] === 'boolean' ? !!values[i] : values[i]
+  })
+
 export class World {
   /* controllers: [esquerda, direita]; cada um tem read(world, side, dt) => {left,right,jump,kick,super} */
   constructor(opts) {
     this.duration = opts.duration
     this.controllers = opts.controllers
-    this.random = opts.random || Math.random
+    /* com seed, o sorteio faz parte do estado: servidor e aparelhos chegam ao mesmo resultado */
+    this.seed = opts.seed || 0
+    this.random = opts.random || (opts.seed ? () => this.draw() : Math.random)
     this.players = [newPlayer(0), newPlayer(1)]
     this.ball = { x: 0, y: 0, vx: 0, vy: 0, rot: 0, spin: 0, fire: 0, free: 0 }
     this.score = [0, 0]
@@ -51,6 +68,25 @@ export class World {
 
   emit(type, data) {
     this.events.push(Object.assign({ type }, data))
+  }
+
+  draw() {
+    this.seed = (this.seed + 0x6d2b79f5) | 0
+    let t = Math.imul(this.seed ^ (this.seed >>> 15), 1 | this.seed)
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+
+  snapshot() {
+    return [this.phase, [...this.score], pack(this, WORLD), pack(this.ball, BALL), ...this.players.map(p => pack(p, PLAYER))]
+  }
+
+  restore([phase, score, world, ball, ...players]) {
+    this.phase = phase
+    this.score = [...score]
+    unpack(this, WORLD, world)
+    unpack(this.ball, BALL, ball)
+    this.players.forEach((p, i) => unpack(p, PLAYER, players[i]))
   }
 
   resetPositions(conceded) {

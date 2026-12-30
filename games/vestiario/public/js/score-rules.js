@@ -15,3 +15,7 @@ export function playerName(value) {
 export function validGoals(value) {
   return Number.isSafeInteger(value) && value >= 0 && value <= MAX_GOALS
 }
+
+// Online matches. The same limits shape the form and guard the server.
+export const MAX_ROOMS = 2
+export const ROOM_DURATIONS = [30, 45, 60, 90, 120]

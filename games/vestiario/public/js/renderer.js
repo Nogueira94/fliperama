@@ -20,6 +20,8 @@ export class Renderer {
     this.clock = 0
     this.viewW = C.W
     this.cam = null
+    this.me = 0
+    this.tag = false
   }
 
   load() {
@@ -56,7 +58,7 @@ export class Renderer {
       b = world.ball.x
     if (room <= 0) return 0
     const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v))
-    const want = clamp(b * 0.65 + world.players[0].x * 0.35 - w / 2, 0, room)
+    const want = clamp(b * 0.65 + world.players[this.me].x * 0.35 - w / 2, 0, room)
     if (this.cam === null) this.cam = want
     this.cam += (want - this.cam) * (1 - Math.exp(-6 * dt))
     this.cam = clamp(clamp(this.cam, b + 70 - w, b - 70), 0, room)
@@ -143,6 +145,7 @@ export class Renderer {
     this.ball(b)
     this.goal(img.golFrente)
     this.particles(0, false)
+    if (this.tag) this.you(world.players[this.me], world.phase === 'countdown')
     if (this.viewW < C.W) world.players.forEach((p, i) => this.offscreen(p, chars[i]))
     if (this.viewW === C.W && b.y < 112 && Math.abs(b.x - C.W / 2) < 480) this.pointer(b.x) // bola atrás do placar
   }
@@ -275,6 +278,29 @@ export class Renderer {
     g.imageSmoothingEnabled = false
     g.drawImage(img[key + '-pixel'], x, y, 64, 64)
     g.imageSmoothingEnabled = true
+  }
+
+  /* online, os dois são gente: a seta mostra qual é você */
+  you(p, name) {
+    const g = this.g,
+      x = Math.round(p.x),
+      y = Math.round(p.y - 226)
+    g.fillStyle = '#17131f'
+    g.fillRect(x - 17, y - 2, 34, 10)
+    g.fillRect(x - 11, y + 8, 22, 6)
+    g.fillRect(x - 5, y + 14, 10, 6)
+    g.fillStyle = '#ffc933'
+    g.fillRect(x - 15, y, 30, 6)
+    g.fillRect(x - 9, y + 6, 18, 6)
+    g.fillRect(x - 3, y + 12, 6, 6)
+    if (!name) return
+    g.font = '44px Jersey10, monospace'
+    g.textAlign = 'center'
+    g.lineWidth = 10
+    g.strokeStyle = '#17131f'
+    g.lineJoin = 'round'
+    g.strokeText('VOCÊ', x, y - 12)
+    g.fillText('VOCÊ', x, y - 12)
   }
 
   pointer(x) {

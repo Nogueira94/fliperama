@@ -97,6 +97,9 @@ svg {
 #stage[data-screen='loading'] #loading,
 #stage[data-screen='menu'] #menu,
 #stage[data-screen='setup'] #setup,
+#stage[data-screen='rooms'] #rooms,
+#stage[data-screen='create'] #create,
+#stage[data-screen='waiting'] #waiting,
 #stage[data-screen='ranking'] #ranking,
 #stage[data-screen='help'] #help,
 #stage[data-screen='pause'] #pause,
@@ -511,8 +514,93 @@ legend,
   padding: 0 6px;
 }
 
+/* salas */
+#room-list {
+  display: grid;
+  gap: 24px;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+}
+#room-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  min-height: 132px;
+  padding: 18px 28px;
+  background: #453b5c;
+  box-shadow: var(--frame);
+}
+#room-list li.free {
+  background: #1d1728;
+}
+#room-list div {
+  min-width: 0;
+}
+#room-list bdi {
+  display: block;
+  overflow: hidden;
+  color: var(--gold);
+  font-size: 42px;
+  line-height: 1.1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#room-list small {
+  font-size: 29px;
+  color: var(--dim);
+}
+#room-list .btn {
+  flex: none;
+}
+.btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+#rooms-retry {
+  margin-bottom: 26px;
+}
+.sheet .note.waiting {
+  color: var(--gold);
+  font-size: 38px;
+}
+.waiting::after {
+  content: '...';
+  display: inline-block;
+  width: 0;
+  overflow: hidden;
+  vertical-align: bottom;
+  animation: dots 1.6s steps(4) infinite;
+}
+@keyframes dots {
+  to {
+    width: 1.4em;
+  }
+}
+#net-note {
+  position: absolute;
+  top: 170px;
+  left: 50%;
+  z-index: 6;
+  margin: 0;
+  padding: 10px 24px 14px;
+  background: var(--ink);
+  color: var(--gold);
+  font-size: 36px;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+.online #restart {
+  display: none;
+}
+.seg.tabs {
+  grid-template-columns: 1fr 1fr;
+  margin-bottom: 20px;
+}
+
 .scroll {
-  max-height: 390px;
+  max-height: 300px;
   overflow-y: auto;
   touch-action: pan-y;
 }
@@ -548,6 +636,7 @@ th.wins {
 tbody tr:nth-child(odd) td {
   background: #372f4a;
 }
+[data-rank='duels'] th:nth-child(2),
 .scroll td:nth-child(2),
 th:nth-child(2)[rowspan] {
   text-align: left;
@@ -558,7 +647,7 @@ td:nth-child(3) {
   line-height: 0.9;
   color: var(--gold);
 }
-#rank-body tr.me td {
+tbody tr.me td {
   background: var(--gold);
   color: #17131f;
 }
@@ -1008,6 +1097,7 @@ kbd {
 
 @media (prefers-reduced-motion: reduce) {
   .duo img:first-child,
+  .waiting::after,
   .energy.full i,
   .pts.up {
     animation: none;
@@ -1015,6 +1105,9 @@ kbd {
   .duo img:last-child {
     animation: none;
     transform: scaleX(-1);
+  }
+  .waiting::after {
+    width: auto;
   }
   #shout.pop {
     animation-name: fade;
@@ -1107,6 +1200,13 @@ kbd {
   }
   #golden {
     top: 196px;
+  }
+  #net-note {
+    top: calc(var(--hud) + 16px);
+    font-size: 32px;
+  }
+  #room-list li {
+    padding-inline: 20px;
   }
   #shout {
     top: calc(var(--hud) + 90px);
@@ -1290,6 +1390,7 @@ kbd {
   th {
     font-size: 25px;
   }
+  [data-rank='duels'] th:nth-child(2),
   .scroll td:nth-child(2),
   th:nth-child(2)[rowspan] {
     width: auto;

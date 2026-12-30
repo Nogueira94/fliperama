@@ -116,8 +116,8 @@ test('a partida termina, repete o envio que falhou e mostra a posição', async 
   await expect(page.locator('#retry')).toBeHidden()
   expect(sent).toEqual([sent[0], sent[0]])
   await page.locator('#see-rank').click()
-  await expect(page.locator('#rank-body tr')).toHaveCount(2)
-  await expect(page.locator('#rank-body tr.me td')).toHaveText(['1', 'Ana', '2', '1', '0', '2'])
+  await expect(page.locator('#rank-cpu tr')).toHaveCount(2)
+  await expect(page.locator('#rank-cpu tr.me td')).toHaveText(['1', 'Ana', '2', '1', '0', '2'])
   await page.locator('#ranking [data-go=menu]').click()
   await state(page, 'result')
   await page.locator('#again').click()
@@ -133,7 +133,7 @@ test('ranking vazio, sem conexão e atualizado', async ({ page }) => {
   await expect(page.locator('#rank-status')).toContainText('Verifique a conexão')
   await page.route('**/api/telegram/scores', route => route.fulfill({ json: { scores: [row('Ana', 2)] } }))
   await page.locator('#refresh').click()
-  await expect(page.locator('#rank-body td')).toHaveText(['1', 'Ana', '2', '1', '0', '2'])
+  await expect(page.locator('#rank-cpu td')).toHaveText(['1', 'Ana', '2', '1', '0', '2'])
 })
 
 test('todas as telas cabem na área visível, em pé e deitado', async ({ page }) => {

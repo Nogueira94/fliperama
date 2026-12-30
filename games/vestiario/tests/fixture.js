@@ -1,4 +1,5 @@
 import { once } from 'node:events'
+import { createServer, request as httpRequest } from 'node:http'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -58,5 +59,51 @@ export async function fixture(t, env = config) {
     const opened = await request(session, { code: (await launch(from)).hash.slice(6) })
     return { Cookie: opened.headers.get('set-cookie').split(';')[0] }
   }
-  return { calls, directory, start, raw, request, update, launch, login, advance(ms) { time += ms } }
+  const address = () => `http://127.0.0.1:${server.address().port}`
+  return { address, calls, directory, start, raw, request, update, launch, login, advance(ms) { time += ms } }
+}
+
+// Browsers only keep the game's cookie on HTTPS. This stands in for Caddy: the page
+// uses plain HTTP on a local port and the server sees its public origin. It can also
+// delay the WebSocket, in each direction, to play as if over a mobile network.
+export async function gateway(t, target, { delay = 0, port = 0, open } = {}) {
+  const sockets = new Set()
+  const headers = req => ({
+    ...req.headers,
+    ...req.headers.origin && { origin: config.VESTIARIO_ORIGIN },
+    ...req.headers.cookie && { cookie: req.headers.cookie.replace('local-vestiario=', '__Secure-vestiario=') },
+  })
+  const forward = (req, extra) => httpRequest(target() + req.url, { method: req.method, headers: headers(req), agent: false, ...extra })
+  const server = createServer(async (req, res) => {
+    const link = await open?.(req.url)
+    if (link) return res.writeHead(302, { Location: link, 'Cache-Control': 'no-store' }).end()
+    req.pipe(forward(req).on('response', answer => {
+      const cookies = answer.headers['set-cookie']?.map(value => value.replace('__Secure-', 'local-').replace('; Secure', ''))
+      res.writeHead(answer.statusCode, { ...answer.headers, ...cookies && { 'set-cookie': cookies } })
+      answer.pipe(res)
+    }).on('error', () => res.destroy()))
+  })
+  server.on('upgrade', (req, socket) => {
+    forward(req).on('upgrade', (answer, remote, first) => {
+      socket.write('HTTP/1.1 101 Switching Protocols\r\n' +
+        Object.entries(answer.headers).map(([key, value]) => `${key}: ${value}\r\n`).join('') + '\r\n')
+      socket.write(first)
+      for (const [from, to] of [[socket, remote], [remote, socket]]) {
+        sockets.add(from)
+        from.on('data', data => delay ? setTimeout(() => to.writable && to.write(data), delay) : to.write(data))
+        from.on('error', () => to.destroy())
+        from.on('close', () => { sockets.delete(from); to.destroy() })
+      }
+    }).on('response', answer => socket.end(`HTTP/1.1 ${answer.statusCode} Refused\r\nConnection: close\r\n\r\n`))
+      .on('error', () => socket.destroy()).end()
+  })
+  server.listen(port, '127.0.0.1')
+  await once(server, 'listening')
+  const cut = () => sockets.forEach(socket => socket.destroy())
+  t.after(async () => {
+    cut()
+    server.closeAllConnections()
+    await new Promise(resolve => server.close(resolve))
+  })
+  return { url: `http://127.0.0.1:${server.address().port}`, cut }
 }
