@@ -6,7 +6,7 @@
       name="viewport"
       content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
     />
-    <meta name="description" content="Futebol de cabeça no vestiário: chute, cabeceie e faça mais gols que a máquina." />
+    <meta name="description" content="Futebol de cabeça no vestiário: chute, cabeceie e faça mais gols que a máquina ou que alguém do chat." />
     <title>Um Dia no Vestiário</title>
     <meta name="theme-color" content="#17131f" />
     <meta name="mobile-web-app-capable" content="yes" />
@@ -35,7 +35,8 @@
           <div class="slab">
             <h1><small>Um dia no</small>Vestiário</h1>
             <nav>
-              <button class="btn main" data-go="setup">Jogar</button>
+              <button class="btn main" data-go="setup">Jogar offline</button>
+              <button class="btn main" data-go="rooms">Jogar multiplayer</button>
               <button class="btn" data-go="ranking">Artilheiros</button>
               <button class="btn" data-go="help">Como jogar</button>
               <button class="btn" data-sound>Som: ligado</button>
@@ -80,12 +81,61 @@
           </form>
         </section>
 
+        <section class="screen scenic" id="rooms">
+          <div class="sheet">
+            <h2>Salas</h2>
+            <p class="note" id="rooms-status" role="status" hidden></p>
+            <button class="btn" id="rooms-retry" hidden>Tentar de novo</button>
+            <ul id="room-list" aria-label="Salas"></ul>
+            <p class="note small">
+              Um contra um, ao vivo, com quem abriu o jogo pelo Telegram. Cabem duas salas por vez. Quem sai no meio da
+              partida perde.
+            </p>
+            <div class="row"><button class="btn" data-go="menu">Voltar</button></div>
+          </div>
+        </section>
+
+        <form class="screen scenic" id="create" autocomplete="off">
+          <div class="sheet">
+            <h2>Criar sala</h2>
+            <div class="cols">
+              <fieldset>
+                <legend>Você joga com</legend>
+                <div class="cards" id="room-characters"></div>
+              </fieldset>
+              <fieldset>
+                <legend>Tempo de partida</legend>
+                <div class="seg" id="room-durations"></div>
+                <p class="note small">Quem entrar joga com o outro personagem. Você ataca para a direita.</p>
+              </fieldset>
+            </div>
+            <div class="row">
+              <button class="btn" type="button" data-go="rooms">Voltar</button
+              ><button class="btn main" type="submit">Abrir sala</button>
+            </div>
+          </div>
+        </form>
+
+        <section class="screen scenic" id="waiting">
+          <div class="sheet narrow">
+            <h2>Sala aberta</h2>
+            <p class="note waiting" role="status">Esperando outro jogador</p>
+            <p class="note" id="waiting-info"></p>
+            <p class="note">Peça a alguém do chat para tocar em Jogar e entrar em Jogar multiplayer.</p>
+            <button class="btn" id="cancel-room">Fechar sala</button>
+          </div>
+        </section>
+
         <section class="screen scenic" id="ranking">
           <div class="sheet">
             <h2>Artilheiros</h2>
+            <div class="seg tabs" role="radiogroup" aria-label="Ranking">
+              <label class="opt"><input type="radio" name="rank" id="tab-cpu" checked /><span>Máquina</span></label>
+              <label class="opt"><input type="radio" name="rank" id="tab-duels" /><span>Player x Player</span></label>
+            </div>
             <p class="note" id="rank-status" role="status"></p>
             <div class="scroll" id="rank-box" tabindex="0" hidden aria-label="Lista de artilheiros">
-              <table>
+              <table data-rank="cpu">
                 <thead>
                   <tr>
                     <th rowspan="2">Pos.</th>
@@ -99,12 +149,29 @@
                     <th>Difícil</th>
                   </tr>
                 </thead>
-                <tbody id="rank-body"></tbody>
+                <tbody id="rank-cpu"></tbody>
+              </table>
+              <table data-rank="duels" hidden>
+                <thead>
+                  <tr>
+                    <th>Pos.</th>
+                    <th>Nome</th>
+                    <th>Vitórias</th>
+                    <th>Empates</th>
+                    <th>Derrotas</th>
+                    <th>Gols</th>
+                    <th>Saldo</th>
+                  </tr>
+                </thead>
+                <tbody id="rank-duels"></tbody>
               </table>
             </div>
-            <p class="note small">
+            <p class="note small" data-rank="cpu">
               O recorde é o máximo de gols em uma partida e define a ordem. No empate, valem as vitórias no Difícil, depois
-              no Médio e no Fácil. O ranking é compartilhado entre a web e o Telegram.
+              no Médio e no Fácil.
+            </p>
+            <p class="note small" data-rank="duels" hidden>
+              Só partidas entre duas pessoas. A ordem é por vitórias. No empate, valem o saldo de gols e os gols marcados.
             </p>
             <div class="row">
               <button class="btn" data-go="menu">Voltar</button
@@ -144,7 +211,10 @@
                 </div>
               </dl>
               <ul class="rules">
-                <li>Você ataca para a direita. Faça mais gols que a máquina antes do relógio zerar.</li>
+                <li>
+                  Contra a máquina, você ataca para a direita. No multiplayer, quem cria a sala ataca para a direita e quem
+                  entra, para a esquerda.
+                </li>
                 <li>No celular, use os botões na parte de baixo da tela. Dá para jogar em pé ou deitado.</li>
                 <li>Bola baixa sai por cima, bola alta sai reta. Escolha a hora do chute.</li>
                 <li>
@@ -188,6 +258,7 @@
           </button>
         </section>
 
+        <p id="net-note" role="status" hidden></p>
         <div id="shout" role="status"></div>
 
         <div id="touch" aria-hidden="true">
@@ -206,7 +277,7 @@
 
         <section class="screen veil" id="pause">
           <div class="sheet narrow">
-            <h2>Pausa</h2>
+            <h2 id="pause-title">Pausa</h2>
             <button class="btn main" id="resume">Continuar</button>
             <button class="btn" id="restart">Reiniciar</button>
             <button class="btn" data-sound>Som: ligado</button>
@@ -231,9 +302,10 @@
             </p>
             <p class="note" id="res-rank" role="status"></p>
             <button class="btn" id="retry" hidden>Tentar salvar de novo</button>
+            <p class="note" id="rematch" role="status" hidden></p>
             <button class="btn main" id="again">Jogar de novo</button>
             <button class="btn" id="see-rank">Ver artilheiros</button>
-            <button class="btn quiet" data-go="menu">Menu</button>
+            <button class="btn quiet" id="res-exit" data-go="menu">Menu</button>
           </div>
         </section>
       </div>

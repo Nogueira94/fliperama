@@ -27,9 +27,18 @@ export function telegramName({ first_name, last_name, username }) {
 }
 
 export function vestiarioTelegram({ mount, env, config, sessions, board }) {
-  const { origin, allows } = gameOrigins('vestiario', env.VESTIARIO_ORIGIN || config.origin)
+  const { origin, hosts, allows } = gameOrigins('vestiario', env.VESTIARIO_ORIGIN || config.origin)
+
+  function account(req) {
+    const cookie = req.headers.cookie?.split(';').map(part => part.trim())
+      .find(part => part.startsWith(COOKIE + '='))?.slice(COOKIE.length + 1)
+    return sessions.session(cookie)
+  }
 
   return {
+    hosts,
+    // WebSockets skip CORS, so a missing or foreign Origin is refused before the cookie counts.
+    player: req => req.headers.origin && allows(req) ? account(req) : undefined,
     entry: {
       // The Fliperama bot forwards by this name. It must match the one in BotFather.
       command: 'vestiario',
@@ -42,8 +51,11 @@ export function vestiarioTelegram({ mount, env, config, sessions, board }) {
     },
     async handle(req, res, path, prefix) {
       const session = path === '/api/telegram/session'
-      if (!['GET', 'POST'].includes(req.method)) {
-        res.setHeader('Allow', 'GET, POST')
+      const duels = path === '/api/telegram/duels'
+      // Only the server records online matches.
+      const methods = duels ? ['GET'] : ['GET', 'POST']
+      if (!methods.includes(req.method)) {
+        res.setHeader('Allow', methods.join(', '))
         return json(res, 405, { error: 'Método inválido.' })
       }
       if (!allows(req)) return json(res, 403, { error: 'Origem inválida.' })
@@ -55,11 +67,10 @@ export function vestiarioTelegram({ mount, env, config, sessions, board }) {
         res.setHeader('Set-Cookie', `${COOKIE}=${result.cookie}; Path=${prefix}/api/telegram; Max-Age=${SESSION_SECONDS}; HttpOnly; Secure; SameSite=Strict`)
         return json(res, 200, { name: result.name })
       }
-      const cookie = req.headers.cookie?.split(';').map(part => part.trim())
-        .find(part => part.startsWith(COOKIE + '='))?.slice(COOKIE.length + 1)
-      const player = sessions.session(cookie)
+      const player = account(req)
       if (!player) return json(res, 401, { error: REOPEN })
       if (session) return json(res, 200, { name: player.name })
+      if (duels) return board.ownDuels(res, player.user_id)
       if (!body) return board.own(res, player.user_id)
       board.submit(res, body, player.name, player.user_id)
     },

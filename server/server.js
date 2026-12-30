@@ -94,6 +94,25 @@ export function createFliperamaServer(env = process.env, { send, now, registry =
       json(res, 503, { error: 'Serviço indisponível.' })
     }
   })
+  // Only games that keep a WebSocket open declare upgrade and drain.
+  if (apps.some(app => app.upgrade)) {
+    server.on('upgrade', (req, socket, head) => {
+      socket.on('error', () => socket.destroy())
+      const pathname = req.url.split('?')[0]
+      try {
+        const app = apps.find(({ mount }) => pathname.startsWith(mount + '/'))
+        if (app?.upgrade?.(req, socket, head, pathname.slice(app.mount.length))) return
+      } catch {
+        console.error('Falha ao abrir uma conexão do Fliperama.')
+      }
+      if (!socket.destroyed) socket.end('HTTP/1.1 404 Not Found\r\nConnection: close\r\nContent-Length: 0\r\n\r\n')
+    })
+  }
+  const close = server.close.bind(server)
+  server.close = callback => {
+    for (const app of apps) app.drain?.()
+    return close(callback)
+  }
   server.on('close', () => {
     store?.close()
     for (const app of apps) app.close?.()

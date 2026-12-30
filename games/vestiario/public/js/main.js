@@ -3,8 +3,12 @@ import { AI } from './ai.js'
 import { config as C } from './config.js'
 import { World } from './game.js'
 import { HumanInput } from './input.js'
-import { refreshRanking, resetResult, saveResult, setupLeaderboard } from './leaderboard.js'
+import { pickRanking, refreshRanking, resetResult, saveResult, setupLeaderboard } from './leaderboard.js'
+import { multiplayer } from './multiplayer.js'
+import { toBits } from './net.js'
+import { Predictor } from './predict.js'
 import { Renderer } from './renderer.js'
+import { ROOM_DURATIONS } from './score-rules.js'
 import { sound } from './sound.js'
 import { invite, openTelegram, reopen, viaTelegram } from './telegram.js'
 
@@ -17,6 +21,7 @@ const prefs = {
   scene: 'gaivotas',
   difficulty: 'medio',
   duration: '60',
+  roomDuration: '60',
   muted: false,
   music: 0.1,
   effects: 0.1,
@@ -31,6 +36,9 @@ let world = null,
   acc = 0,
   countShown = 0,
   rankFrom = 'menu',
+  /* partida online: previsão do estado do servidor; me é o lado em que a pessoa joga */
+  online = null,
+  me = 0,
   /* o nome vem da sessão do Telegram */
   player = ''
 
@@ -55,15 +63,20 @@ function show(name) {
   stage.dataset.screen = name
   human.active = name === 'play'
   human.clear()
-  if (name === 'menu' || name === 'setup') {
+  if (name === 'menu' || name === 'setup' || name === 'rooms') {
     world = null
+    online = null
+    note('')
     delete stage.dataset.hud
     view.reset()
     hush()
   }
   if (document.activeElement) document.activeElement.blur()
+  if (name === 'menu') rooms.close()
+  if (name === 'rooms') rooms.open()
   if (name === 'ranking') refreshRanking()
-  if (name !== 'play') {
+  /* quem ainda está apertando Espaço para chutar não pode pedir revanche sem querer */
+  if (name !== 'play' && !(name === 'result' && online)) {
     const el = $(name).querySelector('.btn.main') || $(name).querySelector('.btn')
     if (el) el.focus({ preventScroll: true })
   }
@@ -98,7 +111,7 @@ function fit() {
   stage.style.width = W + 'px'
   stage.style.height = H + 'px'
   stage.style.transform = 'scale(' + s + ') translate(-50%, -50%)'
-  if (before && before !== stage.dataset.layout) pause()
+  if (before && before !== stage.dataset.layout && !online) pause()
 }
 
 function shout(text, seconds, size) {
@@ -115,6 +128,11 @@ function flash(side) {
   e.classList.remove('up')
   void e.offsetWidth
   e.classList.add('up')
+}
+/* aviso fixo no campo, enquanto durar o problema */
+function note(text) {
+  $('net-note').textContent = text
+  $('net-note').hidden = !text
 }
 function hush() {
   $('shout').classList.remove('pop')
@@ -179,6 +197,26 @@ function buildSetup() {
     prefs.difficulty,
   )
   options(
+    'room-characters',
+    'roomCharacter',
+    Object.entries(C.characters).map(([k, c]) => [k, c.name, 'assets/' + k + '.webp']),
+    prefs.character,
+  )
+  options(
+    'room-durations',
+    'roomDuration',
+    ROOM_DURATIONS.map(n => [String(n), n + ' s']),
+    prefs.roomDuration,
+  )
+  $('create').addEventListener('submit', e => {
+    e.preventDefault()
+    const f = new FormData(e.target)
+    prefs.character = f.get('roomCharacter')
+    prefs.roomDuration = f.get('roomDuration')
+    savePrefs()
+    rooms.create(+prefs.roomDuration, prefs.character)
+  })
+  options(
     'durations',
     'duration',
     [
@@ -201,17 +239,26 @@ function buildSetup() {
 function start() {
   resetResult()
   const other = Object.keys(C.characters).find(k => k !== prefs.character)
-  chars = [prefs.character, other]
+  online = null
+  world = new World({ duration: +prefs.duration, controllers: [human, new AI(prefs.difficulty)] })
+  enter([prefs.character, other], [player, CPU], 0)
+}
+function enter(characters, names, side) {
+  chars = characters
+  me = side
+  view.me = side
+  view.tag = !!online
+  stage.classList.toggle('online', !!online)
   sound.stopVoice()
   view.reset()
   hush()
-  world = new World({ duration: +prefs.duration, controllers: [human, new AI(prefs.difficulty)] })
+  note('')
   chars.forEach((c, i) => {
     $('f' + i).src = $('g' + i).src = 'assets/' + c + '-pixel.png'
     $('c' + i).textContent = $('d' + i).textContent = C.characters[c].name
   })
-  $('n0').textContent = player
-  $('n1').textContent = CPU
+  $('n0').textContent = names[0]
+  $('n1').textContent = names[1]
   acc = 0
   countShown = 0
   stage.dataset.hud = '1'
@@ -220,7 +267,9 @@ function start() {
 }
 function pause() {
   if (stage.dataset.screen === 'play' && world && world.phase !== 'over') {
-    sound.stopVoice()
+    if (!online) sound.stopVoice()
+    $('pause-title').textContent = online ? 'O jogo continua!' : 'Pausa'
+    $('quit').textContent = online ? 'Desistir da partida' : 'Sair para o menu'
     show('pause')
   }
 }
@@ -244,7 +293,58 @@ function hud() {
     $('e' + i).style.transform = 'scaleX(' + Math.floor(p.energy * 10 + 1e-6) / 10 + ')'
     $('e' + i).parentNode.classList.toggle('full', p.energy >= 1)
   })
-  stage.classList.toggle('super-ready', world.players[0].energy >= 1)
+  stage.classList.toggle('super-ready', world.players[me].energy >= 1)
+}
+
+/* ---------- partida online ---------- */
+const rooms = multiplayer({
+  show,
+  note,
+  screen: () => stage.dataset.screen,
+  begin({ side, names, characters, duration }) {
+    online = new Predictor({ duration, side })
+    world = online.view()
+    enter(characters, names, side)
+    shout(names[0] + ' x ' + names[1], 1.4, 84)
+    sound.ready()
+  },
+  state(m) {
+    if (!online) return
+    online.receive(m, performance.now() / 1000)
+    if (!m.f) note('')
+  },
+  events: list => online && playing() && list.forEach(handle),
+  delay: seconds => online && online.delay(seconds),
+  sleep() {
+    if (online) online.frozen = true
+  },
+  end({ score, winner, rank }) {
+    if (!online || !playing()) return
+    sound.whistle('end')
+    note('')
+    const names = [$('n0').textContent, $('n1').textContent]
+    result(winner < 0 ? 'Empate' : winner === me ? 'Vitória!' : 'Derrota', names, score)
+    const wins = rank && rank.wins + (rank.wins === 1 ? ' vitória' : ' vitórias')
+    $('res-rank').textContent =
+      rank ? 'Player x Player: ' + rank.position + 'º lugar, ' + wins + '.' : 'Não foi possível salvar no ranking.'
+    show('result')
+  },
+})
+const playing = () => ['play', 'pause'].includes(stage.dataset.screen)
+
+function result(title, names, score) {
+  $('res-title').textContent = title
+  names.forEach((n, i) => {
+    $('res-' + i).textContent = n
+  })
+  $('res-score').textContent = score.join(' x ')
+  $('retry').hidden = true
+  $('again').hidden = false
+  $('again').textContent = online ? 'Revanche' : 'Jogar de novo'
+  $('rematch').hidden = true
+  $('res-exit').textContent = online ? 'Voltar às salas' : 'Menu'
+  $('res-exit').dataset.go = online ? 'rooms' : 'menu'
+  pickRanking(online ? 'duels' : 'cpu')
 }
 
 function handle(e) {
@@ -278,7 +378,7 @@ function handle(e) {
       view.burst(e.x, e.y, 26, '#ffb52e')
       break
     case 'ready':
-      if (e.side === 0) A.ready()
+      if (e.side === me) A.ready()
       break
     case 'goal':
       flash(e.side)
@@ -295,7 +395,8 @@ function handle(e) {
       shout('Bola ao chão', 1.1, 110)
       break
     case 'end':
-      finish()
+      /* online, o servidor manda o resultado já salvo */
+      if (!online) finish()
       break
   }
 }
@@ -303,10 +404,7 @@ function handle(e) {
 function finish() {
   sound.whistle('end')
   const [a, b] = world.score
-  $('res-title').textContent = a > b ? 'Vitória!' : a < b ? 'Derrota' : 'Empate'
-  $('res-0').textContent = player
-  $('res-1').textContent = CPU
-  $('res-score').textContent = a + ' x ' + b
+  result(a > b ? 'Vitória!' : a < b ? 'Derrota' : 'Empate', [player, CPU], [a, b])
   hud()
   saveResult({ goals: a, conceded: b, difficulty: prefs.difficulty })
   show('result')
@@ -318,13 +416,19 @@ function frame(now) {
   last = now
   if (!world) return
   const screen = stage.dataset.screen
-  if (screen === 'play') {
-    acc += dt
-    while (acc >= C.STEP) {
-      world.step(C.STEP)
-      acc -= C.STEP
+  if (screen === 'play' || (online && screen === 'pause')) {
+    if (online) {
+      online.advance(dt, now / 1000, () => toBits(human.read()))
+      if (online.out.length) rooms.input(online.out.splice(0))
+      world = online.view()
+    } else {
+      acc += dt
+      while (acc >= C.STEP) {
+        world.step(C.STEP)
+        acc -= C.STEP
+      }
     }
-    if (world.phase === 'countdown') {
+    if (world.phase === 'countdown' && !(online && online.frozen)) {
       const n = Math.ceil(world.phaseT / (C.match.countdown / 3))
       if (n !== countShown && n > 0) {
         countShown = n
@@ -332,11 +436,10 @@ function frame(now) {
         sound.beep(false)
       }
     }
-    const list = world.events.splice(0)
-    list.forEach(handle)
-    if (stage.dataset.screen === 'play') hud()
+    if (!online) world.events.splice(0).forEach(handle)
+    if (world && playing()) hud()
   }
-  if (screen !== 'ranking') view.draw(world, chars, prefs.scene, screen === 'pause' ? 0 : dt)
+  if (screen !== 'ranking') view.draw(world, chars, prefs.scene, screen === 'pause' && !online ? 0 : dt)
 }
 
 /* ---------- eventos da página ---------- */
@@ -350,13 +453,17 @@ document.addEventListener('click', e => {
   if (!go) return
   if (go.dataset.go === 'ranking') rankFrom = 'menu'
   const back = stage.dataset.screen === 'ranking' && go.dataset.go === 'menu' && rankFrom === 'result'
+  if (go.closest('#result') && go.dataset.go === 'rooms') rooms.leave()
   show(back ? 'result' : go.dataset.go)
 })
 $('pause-btn').addEventListener('click', pause)
 $('resume').addEventListener('click', resume)
 $('restart').addEventListener('click', start)
-$('again').addEventListener('click', start)
-$('quit').addEventListener('click', () => show('menu'))
+$('again').addEventListener('click', () => (online ? rooms.again() : start()))
+$('quit').addEventListener('click', () => {
+  if (online) rooms.leave()
+  show(online ? 'rooms' : 'menu')
+})
 $('see-rank').addEventListener('click', () => {
   rankFrom = 'result'
   show('ranking')
@@ -379,15 +486,27 @@ addEventListener('keydown', e => {
   else if (e.code === 'KeyP' || e.code === 'Escape') {
     if (s === 'play') pause()
     else if (s === 'pause') resume()
-    else if (e.code === 'Escape' && s !== 'loading') show(s === 'ranking' && rankFrom === 'result' ? 'result' : 'menu')
+    else if (e.code !== 'Escape' || s === 'loading') return
+    else if (s === 'waiting') $('cancel-room').click()
+    else if (s === 'create') show('rooms')
+    else if (s === 'result' && online) $('res-exit').click()
+    else show(s === 'ranking' && rankFrom === 'result' ? 'result' : 'menu')
   }
 })
 const unlock = () => sound.unlock()
 addEventListener('pointerup', unlock)
 addEventListener('keydown', unlock)
-addEventListener('blur', pause)
+addEventListener('blur', () => {
+  if (!online) pause()
+})
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) pause()
+  if (document.hidden && !online) pause()
+  /* online o jogo não para: solta os botões antes de o navegador congelar esta página */
+  if (document.hidden && online) {
+    human.clear()
+    online.release()
+    rooms.input(online.out.splice(0))
+  }
   sound.suspend(document.hidden)
 })
 addEventListener('contextmenu', e => {

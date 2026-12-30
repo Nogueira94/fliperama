@@ -19,6 +19,22 @@ const RANKING = `
   )
   SELECT matches.name, ranked.* FROM ranked JOIN matches ON matches.id = ranked.last`
 
+// Online ranking: wins, then goal difference, goals scored and who arrived first.
+const DUELS = `
+  WITH sides AS (
+    SELECT id, home AS player, home_name AS name, home_goals AS goals, away_goals AS conceded, winner = 'home' AS won, winner = 'away' AS lost FROM duels
+    UNION ALL
+    SELECT id, away, away_name, away_goals, home_goals, winner = 'away', winner = 'home' FROM duels
+  ), totals AS (
+    SELECT player, MIN(id) AS first, MAX(id) AS last, SUM(won) AS wins, SUM(lost) AS losses,
+      COUNT(*) - SUM(won) - SUM(lost) AS draws, SUM(goals) AS goals, SUM(goals) - SUM(conceded) AS balance
+    FROM sides GROUP BY player
+  ), ranked AS (
+    SELECT *, ROW_NUMBER() OVER (ORDER BY wins DESC, balance DESC, goals DESC, first ASC, player ASC) AS position
+    FROM totals
+  )
+  SELECT sides.name, ranked.* FROM ranked JOIN sides ON sides.id = ranked.last AND sides.player = ranked.player`
+
 function openBoard(directory) {
   mkdirSync(directory, { recursive: true })
   const db = new sqlite.Database(join(directory, 'scores.sqlite'))
@@ -34,6 +50,18 @@ function openBoard(directory) {
         difficulty TEXT NOT NULL CHECK(difficulty IN (${DIFFICULTIES.map(level => `'${level}'`).join(', ')}))
       ) STRICT;
       CREATE INDEX IF NOT EXISTS player_goals ON matches(player, goals);
+      CREATE TABLE IF NOT EXISTS duels (
+        id INTEGER PRIMARY KEY,
+        home TEXT NOT NULL,
+        home_name TEXT NOT NULL,
+        home_goals INTEGER NOT NULL CHECK(home_goals BETWEEN 0 AND ${MAX_GOALS}),
+        away TEXT NOT NULL CHECK(away <> home),
+        away_name TEXT NOT NULL,
+        away_goals INTEGER NOT NULL CHECK(away_goals BETWEEN 0 AND ${MAX_GOALS}),
+        winner TEXT NOT NULL CHECK(winner IN ('home', 'away', 'draw')),
+        walkover INTEGER NOT NULL CHECK(walkover IN (0, 1)),
+        duration INTEGER NOT NULL
+      ) STRICT;
     `)
     return db
   } catch (error) {
@@ -84,6 +112,22 @@ export function leaderboard(directory) {
   return {
     close() { db?.close() },
     submit,
+    // winner: 0, 1 or -1 for a draw. A walkover may give the win to who had fewer goals.
+    duel({ players: [home, away], score, winner, walkover, duration }) {
+      database().run(`INSERT INTO duels(home, home_name, home_goals, away, away_name, away_goals, winner, walkover, duration)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`, [home.id, home.name, score[0], away.id, away.name, score[1],
+        ['draw', 'home', 'away'][winner + 1], Number(walkover), duration])
+      return [home, away].map(({ id }) => {
+        const { position, wins } = database().get(DUELS + ' WHERE ranked.player = ?', [id])
+        return { position, wins }
+      })
+    },
+    ownDuels(res, telegramId) {
+      const line = ({ name, wins, draws, losses, goals, balance }) => ({ name, wins, draws, losses, goals, balance })
+      const scores = database().all(DUELS + ' ORDER BY position LIMIT ?', [TOP]).map(line)
+      const own = database().get(DUELS + ' WHERE ranked.player = ?', [String(telegramId)])
+      json(res, 200, { player: own && { position: own.position, ...line(own) }, scores })
+    },
     own(res, telegramId) {
       const row = database().get(RANKING + ' WHERE ranked.player = ?', [String(telegramId)])
       standings(res, 200, row ? { best: row.best, position: row.position } : undefined)
