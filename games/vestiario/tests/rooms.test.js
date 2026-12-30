@@ -30,7 +30,7 @@ function arena({ save } = {}) {
       count: t => inbox.filter(m => m.t === t).length,
       send: (t, data) => me.seat.receive({ t, ...data }),
       connect() {
-        me.seat = rooms.connect({ id: 'id-' + name, name }, {
+        me.seat = rooms.connect({ id: 'id-' + name, name, expired: () => me.expired }, {
           send: message => inbox.push(structuredClone(message)), replaced: () => me.replaced++,
         })
         return me
@@ -418,6 +418,22 @@ for (const [label, delay, jitter] of [['rede local', 2, 0], ['4G', 60, 25], ['re
   })
 }
 
+test('a sessão expirada não aceita comandos no WebSocket já aberto nem grava o duelo', async t => {
+  const game = await fixture(t)
+  const address = game.address().replace('http', 'ws') + mount + '/api/telegram/rooms'
+  const headers = { ...await game.login(), Origin: config.VESTIARIO_ORIGIN }
+  const socket = new WebSocket(address, { headers })
+  await once(socket, 'message')
+  game.advance(12 * 60 * 60 * 1000)
+  socket.send(JSON.stringify({ t: 'create', ...still }))
+  assert.equal((await once(socket, 'close'))[0], 1008)
+  const { duel, saved } = arena()
+  const [ana, beto] = duel()
+  ana.expired = true
+  beto.send('leave')
+  assert.deepEqual(saved, [])
+})
+
 test('servidor real: exige sessão e origem, salva o duelo e separa os dois rankings', async t => {
   const game = await fixture(t)
   const address = game.address().replace('http', 'ws') + mount + '/api/telegram/rooms'
@@ -516,7 +532,8 @@ test('o link do convite envia o cartão, e Jogar abre na sala', async t => {
   const code = 'a1b2c3d4e5f6'
   const start = (text, from) => game.update({ message: { chat: { id: from.id, type: 'private' }, from, text } })
   const beto = { id: 2, first_name: 'Beto' }
-  const room = async from => new URLSearchParams((await game.launch(from)).hash.slice(1)).get('sala')
+  const arrive = async (cookie, method = 'POST') => game.raw(mount + '/api/telegram/arrival', { method, headers: cookie })
+  const room = async from => (await (await arrive(await game.login(from))).json()).room
   await start('/start vestiario-' + code, beto)
   assert.equal(game.calls.at(-1).method, 'sendGame')
   assert.equal(game.calls.at(-1).params.game_short_name, 'vestiario')
@@ -529,6 +546,14 @@ test('o link do convite envia o cartão, e Jogar abre na sala', async t => {
   assert.equal(game.calls.length, sent)
   await start('/start vestiario-lixo', beto)
   assert.equal(await room(beto), null)
+  // The page asks once for the room. A later visit to the menu stays there.
+  await start('/start vestiario-' + code, beto)
+  const cookie = await game.login(beto)
+  assert.equal((await arrive({})).status, 401)
+  assert.equal((await arrive(cookie, 'GET')).status, 405)
+  assert.equal((await arrive({ ...cookie, Origin: 'https://outro.example' })).status, 403)
+  assert.deepEqual(await (await arrive(cookie)).json(), { room: code })
+  assert.deepEqual(await (await arrive(cookie)).json(), { room: null })
   const open = mount + '/api/telegram/rooms'
   assert.equal((await game.request(open)).status, 401)
   assert.deepEqual(await (await game.request(open, undefined, await game.login(beto))).json(), { waiting: [] })
@@ -556,4 +581,19 @@ test('ranking entre jogadores: vitórias, saldo, gols e nome mais recente', asyn
     { name: 'Beto', wins: 0, draws: 1, losses: 2, goals: 3, balance: -3 },
   ])
   assert.equal(sent.player.position, 1)
+})
+
+test('no servidor local, dev abre uma sala sem convite, porque não há bot', async t => {
+  const game = await fixture(t, { FLIPERAMA_DEV: '1' })
+  const address = game.address()
+  const socket = new WebSocket(address.replace('http', 'ws') + mount + '/api/telegram/rooms', { headers: { Origin: address } })
+  const next = async () => JSON.parse((await once(socket, 'message'))[0])
+  assert.equal((await next()).t, 'rooms')
+  socket.send(JSON.stringify({ t: 'create', ...still }))
+  const lobby = await next()
+  assert.equal(lobby.t, 'rooms')
+  assert.equal(lobby.yours, 1)
+  assert.equal(lobby.invite, null)
+  socket.close()
+  assert.deepEqual(game.calls, [])
 })

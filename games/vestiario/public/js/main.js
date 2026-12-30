@@ -10,7 +10,7 @@ import { Predictor } from './predict.js'
 import { Renderer } from './renderer.js'
 import { ROOM_DURATIONS } from './score-rules.js'
 import { sound } from './sound.js'
-import { invitation, invite, openTelegram, reopen, viaTelegram } from './telegram.js'
+import { arrival, openTelegram, reopen } from './telegram.js'
 
 const $ = id => document.getElementById(id),
   stage = $('stage')
@@ -544,9 +544,9 @@ function fitViewport() {
 }
 
 async function init() {
-  player = viaTelegram && (await openTelegram().catch(() => null))
+  player = await openTelegram().catch(() => null)
   if (!player) {
-    $('loading-text').textContent = viaTelegram ? reopen : invite
+    $('loading-text').textContent = reopen
     $('open-bot').hidden = false
     return
   }
@@ -555,10 +555,10 @@ async function init() {
   buildSetup()
   setupLeaderboard()
   syncSound()
-  await view.load()
+  const [room] = await Promise.all([arrival(), view.load()])
   show('menu')
-  if (invitation) {
-    rooms.accept(invitation)
+  if (room) {
+    rooms.accept(room)
     show('rooms')
   }
   requestAnimationFrame(frame)

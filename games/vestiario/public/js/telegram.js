@@ -1,11 +1,6 @@
 import { playerName } from './score-rules.js'
 
 export const api = new URL('../api/', import.meta.url)
-// The bot's link opens /telegram. Any other address only shows the way to the bot.
-export const viaTelegram = location.pathname === new URL('../telegram', import.meta.url).pathname
-// The room of an invitation link, or your own when you left it to call someone.
-export let invitation = null
-export const invite = 'Este jogo só abre pelo Telegram. Envie o cartão do jogo em uma conversa e toque em Jogar.'
 export const reopen = 'Sessão inválida ou expirada. Volte ao Telegram e toque em Jogar.'
 
 // Use the URL only once, before waiting for images or the first frame.
@@ -21,9 +16,7 @@ export async function openTelegram() {
   })
   try {
     if (fragment) {
-      const params = new URLSearchParams(fragment.slice(1))
-      const code = params.get('code')
-      if (/^[a-f0-9]{12}$/.test(params.get('sala') || '')) invitation = params.get('sala')
+      const code = new URLSearchParams(fragment.slice(1)).get('code')
       if (!code) return null
       const response = await request({
         method: 'POST',
@@ -37,5 +30,15 @@ export async function openTelegram() {
     return response.ok ? playerName((await response.json()).name) : null
   } finally {
     clearTimeout(timeout)
+  }
+}
+
+// The room of the invitation that led to this opening, or your own when you left it to call someone.
+export async function arrival() {
+  try {
+    const response = await fetch(new URL('telegram/arrival', api), { method: 'POST', signal: AbortSignal.timeout(5000) })
+    return response.ok ? (await response.json()).room : null
+  } catch {
+    return null
   }
 }

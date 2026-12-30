@@ -87,7 +87,7 @@ export function createRooms({ save, now = () => performance.now(), log = console
     const score = [...room.world.score]
     let ranks
     try {
-      ranks = save({
+      if (!room.players.some(player => player.expired?.())) ranks = save({
         players: room.players.map(({ id, name }) => ({ id, name })), score, winner, walkover, duration: room.duration,
       })
     } catch {
@@ -228,6 +228,7 @@ export function createRooms({ save, now = () => performance.now(), log = console
       // The page that was watching is gone. The new one asks again if it wants to.
       watched(player.id)?.watchers.delete(player.id)
       const room = roomOf(player.id)
+      if (room) room.players.find(p => p.id === player.id).expired = player.expired
       if (room && room.state !== 'waiting') {
         const side = room.players.findIndex(({ id }) => id === player.id)
         // The device starts over at the current step. Old commands no longer apply.

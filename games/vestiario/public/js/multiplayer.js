@@ -170,6 +170,8 @@ export function multiplayer(game) {
         $('waiting-info').textContent =
           'Partida de ' + mine.duration + ' segundos. Você joga com ' + C.characters[mine.character].name + '.'
         $('invite').dataset.seconds = mine.duration
+        /* o servidor local não tem bot para entregar o convite */
+        $('invite').hidden = $('copy-invite').hidden = !share
         if (s === 'rooms' || s === 'create') {
           $('invite-status').textContent = ''
           game.show('waiting')

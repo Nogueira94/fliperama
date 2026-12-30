@@ -301,3 +301,20 @@ test('nos aplicativos do Telegram o convite não fecha o jogo', async ({ club })
   expect(await ana.evaluate(() => window.copied)).toMatch(/sala, partida de 30 segundos\. https:\/\/t\.me\/fliperamatestbot\?start=vestiario-/)
   await screen(ana, 'waiting')
 })
+
+test('no servidor local, a sala de dev não oferece convite', async ({ page }) => {
+  const cleanup = []
+  const game = await fixture({ after: task => cleanup.unshift(task) }, { FLIPERAMA_DEV: '1' })
+  try {
+    await page.goto(game.address() + mount + '/')
+    await screen(page, 'menu')
+    await lobby(page)
+    await create(page)
+    await expect(page.locator('#invite')).toBeHidden()
+    await expect(page.locator('#copy-invite')).toBeHidden()
+    await page.locator('#cancel-room').click()
+    await screen(page, 'rooms')
+  } finally {
+    for (const task of cleanup) await task()
+  }
+})
