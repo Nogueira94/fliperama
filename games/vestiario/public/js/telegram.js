@@ -3,6 +3,8 @@ import { playerName } from './score-rules.js'
 export const api = new URL('../api/', import.meta.url)
 // The bot's link opens /telegram. Any other address only shows the way to the bot.
 export const viaTelegram = location.pathname === new URL('../telegram', import.meta.url).pathname
+// The room of an invitation link, or your own when you left it to call someone.
+export let invitation = null
 export const invite = 'Este jogo só abre pelo Telegram. Envie o cartão do jogo em uma conversa e toque em Jogar.'
 export const reopen = 'Sessão inválida ou expirada. Volte ao Telegram e toque em Jogar.'
 
@@ -19,7 +21,9 @@ export async function openTelegram() {
   })
   try {
     if (fragment) {
-      const code = new URLSearchParams(fragment.slice(1)).get('code')
+      const params = new URLSearchParams(fragment.slice(1))
+      const code = params.get('code')
+      if (/^[a-f0-9]{12}$/.test(params.get('sala') || '')) invitation = params.get('sala')
       if (!code) return null
       const response = await request({
         method: 'POST',
